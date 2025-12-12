@@ -1,0 +1,75 @@
+﻿@using IIM.Shared.Models
+<div class="db-scale-select">
+
+    <h2>Select Your Scale</h2>
+    <p>Choose one. We configure everything automatically.</p>
+
+    <div class="scale-grid">
+
+        <!-- MICRO TIER -->
+        <div class="scale-card" @onclick="Micro">
+            <h3>🐣 Micro</h3>
+            <p>Single-user. Light workloads.</p>
+            <div class="db-note">Uses SQLite</div>
+        </div>
+
+        <!-- MINI TIER -->
+        <div class="scale-card" @onclick="Mini">
+            <h3>⚙ Mini</h3>
+            <p>Team-sized. Stable and scalable.</p>
+            <div class="db-note">Uses SQL Express</div>
+        </div>
+
+        <!-- SMALL TIER -->
+        <div class="scale-card" @onclick="Small">
+            <h3>🚀 Small</h3>
+            <p>Multi-user. Production ready.</p>
+            <div class="db-note">Uses PostgreSQL</div>
+        </div>
+    </div>
+
+    <div class="advanced">
+        <a @onclick="() => bringYourOwn = true">Bring your own database server →</a>
+    </div>
+
+    @if (bringYourOwn)
+    {
+        <div class="byo-db-box">
+
+            <h4>Connect to Existing Server</h4>
+            <select @bind="engine">
+                <option value="postgres">PostgreSQL</option>
+                <option value="sqlserver">SQL Server</option>
+            </select>
+
+            <input @bind="host" placeholder="Hostname or IP">
+            <input @bind="user" placeholder="Username">
+            <input @bind="password" type="password" placeholder="Password">
+
+            <button @onclick="SubmitExternal">Use External Database</button>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public EventCallback<DatabaseConfig> OnChosen { get; set; }
+
+    bool bringYourOwn = false;
+    string engine = "postgres";
+    string host = "";
+    string user = "";
+    string password = "";
+
+    // PRESETS — No further steps needed.
+    Task Micro() => OnChosen.InvokeAsync(
+        new DatabaseConfig("sqlite", "router.db"));
+
+    Task Mini() => OnChosen.InvokeAsync(
+        new DatabaseConfig("sqlexpress", @"Server=.\SQLEXPRESS;Trusted_Connection=True;"));
+
+    Task Small() => OnChosen.InvokeAsync(
+        new DatabaseConfig("postgres", "Host=localhost;User=postgres;Password=postgres;"));
+
+    Task SubmitExternal() => OnChosen.InvokeAsync(
+        new DatabaseConfig(engine, host, user, password));
+}

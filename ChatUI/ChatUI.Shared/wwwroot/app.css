@@ -1,0 +1,133 @@
+/* ===============================
+   APP SHELL — FIXED + STABLE
+   =============================== */
+
+:root {
+    --bg-primary: #0f1117;
+    --bg-secondary: #161922;
+    --bg-tertiary: #1c1f2b;
+    --bg-elevated: #232736;
+    --border-subtle: rgba(255,255,255,.06);
+    --border-medium: rgba(255,255,255,.1);
+    --text-primary: #e8eaed;
+    --text-secondary: #9ca3af;
+    --text-muted: #6b7280;
+    --accent: #6366f1;
+    --accent-soft: rgba(99,102,241,.15);
+    --success: #10b981;
+    --warning: #f59e0b;
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --radius-lg: 14px;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html, body {
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    height: 100vh;
+    min-height: 0;
+    overflow: hidden; /* scrolling only inside panels */
+    font-family: 'DM Sans', sans-serif;
+}
+
+/* ===============================
+   CRITICAL STRUCTURE — DO NOT REMOVE
+   =============================== */
+
+/* Top level — vertical: TopBar then Workspace */
+.app-shell {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    overflow: hidden;
+    min-height: 0;
+}
+
+/* Main area — horizontal row layout */
+.main-content {
+    display: flex;
+    flex-direction: row;
+    flex: 1 1 auto;
+    overflow: hidden;
+    min-height: 0;
+}
+
+/* Workspace inside main-content, also horizontal */
+.workspace {
+    display: flex;
+    flex-direction: row;
+    flex: 1 1 auto;
+    overflow: hidden;
+    min-width: 0; /* prevents chat dropping to next line */
+}
+
+/* ===============================
+   Sidebar — left column
+   =============================== */
+
+.sidebar {
+    width: 240px;
+    flex-shrink: 0;
+    background: var(--bg-secondary);
+    border-right: 1px solid var(--border-subtle);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+    .sidebar .sidebar-section:last-child {
+        flex: 1;
+        overflow-y: auto;
+    }
+
+/* ===============================
+   Canvas — center column
+   =============================== */
+
+.canvas-panel {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    min-width: 0;
+    background: var(--bg-primary);
+}
+
+/* Canvas scrolling area */
+.canvas-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 24px;
+}
+
+/* ===============================
+   Chat Panel — right side
+   =============================== */
+
+.chat-panel {
+    width: var(--chat-width, 420px);
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    min-width: 0;
+    background: var(--bg-tertiary);
+    border-left: 1px solid var(--border-subtle);
+}
+
+.chat-messages {
+    flex: 1;
+    overflow-y: auto;
+}
+
+.chat-input-area {
+    padding: 16px;
+    flex-shrink: 0;
+}

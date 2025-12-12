@@ -1,0 +1,95 @@
+﻿/* ========== ADMIN PANEL ========== */
+
+.admin-panel {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	background: var(--bg-secondary);
+	padding: 24px;
+	border-radius: var(--radius-md);
+	border: 1px solid var(--border-medium);
+	box-shadow: var(--shadow-soft);
+	color: var(--text-primary);
+}
+
+	.admin-panel h3 {
+		margin: 0 0 4px 0;
+		font-size: 1.1rem;
+		font-weight: 600;
+	}
+
+.panel-subtitle {
+	margin: 0;
+	font-size: 0.9rem;
+	color: var(--text-secondary);
+}
+
+/* ========== GROUPED FIELDS ========== */
+
+.field-group {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+	gap: 16px;
+}
+
+/* ========== FIELDS ========== */
+
+.field {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+	.field label {
+		font-size: 0.8rem;
+		color: var(--text-secondary);
+	}
+
+.input {
+	background: var(--bg-tertiary);
+	color: var(--text-primary);
+	border-radius: var(--radius-md);
+	border: 1px solid var(--border-medium);
+	padding: 8px 10px;
+	font-size: 0.9rem;
+	transition: border 0.15s ease, background 0.15s ease;
+}
+
+	.input:focus {
+		outline: none;
+		border-color: var(--accent);
+		background: var(--bg-secondary);
+	}
+
+/* Validation message styling */
+.validation-summary,
+.validation-message {
+	color: var(--warning);
+	font-size: 0.8rem;
+}
+
+/* ========== FOOTER ========== */
+
+.admin-panel-footer {
+	display: flex;
+	justify-content: flex-end;
+	margin-top: 12px;
+}
+
+.btn-next {
+	padding: 8px 16px;
+	border: none;
+	border-radius: var(--radius-md);
+	background: var(--accent);
+	font-size: 0.9rem;
+	font-weight: 500;
+	color: #fff;
+	cursor: pointer;
+	transition: background 0.2s ease, box-shadow 0.15s ease;
+}
+
+	.btn-next:hover {
+		background: var(--accent-soft);
+		color: var(--accent);
+		box-shadow: var(--shadow-soft);
+	}

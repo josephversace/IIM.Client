@@ -1,0 +1,18 @@
+[
+    {
+        "outputFileName": "wwwroot/css/appshell.min.css",
+        "inputFiles": [
+            "wwwroot/css/css/variables.css",
+            "wwwroot/css/css/layout.css",
+            "wwwroot/css/css/sidebar.css",
+            "wwwroot/css/css/chat.css",
+            "wwwroot/css/css/canvas.css",
+            "wwwroot/css/css/login.css",
+            "wwwroot/css/css/admin.css"
+        ],
+        "minify": {
+            "enabled": true,
+            "commentMode": "none"
+        }
+    }
+]

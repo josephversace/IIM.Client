@@ -1,0 +1,196 @@
+﻿.workspace-manage {
+	padding: 24px;
+	color: var(--text-primary);
+}
+
+.workspace-empty {
+
+	color: var(--text-secondary);
+}
+
+.wm-header {
+	margin-bottom: 24px;
+}
+
+.wm-title {
+	font-size: 1.6rem;
+	font-weight: 600;
+}
+
+.wm-section {
+	background: var(--bg-elevated);
+	border: 1px solid var(--border-subtle);
+	padding: 20px;
+	border-radius: var(--radius-md);
+	box-shadow: var(--shadow-soft);
+}
+
+.wm-section-header {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	margin-bottom: 14px;
+}
+
+.wm-section-title {
+	font-size: 1.1rem;
+	font-weight: 600;
+}
+
+.wm-icon-btn {
+	background: transparent;
+	border: none;
+	cursor: pointer;
+	color: var(--text-secondary);
+}
+
+.wm-field-grid {
+	display: grid;
+	gap: 16px;
+}
+
+.wm-field .wm-label {
+	font-size: 0.85rem;
+	font-weight: 500;
+	color: var(--text-secondary);
+	margin-bottom: 4px;
+}
+
+.wm-input {
+	width: 100%;
+	padding: 8px 10px;
+	background: var(--bg-secondary);
+	color: var(--text-primary);
+	border: 1px solid var(--border-medium);
+	border-radius: var(--radius-sm);
+}
+
+.wm-value {
+	padding: 8px 0;
+	font-size: 1rem;
+}
+
+.wm-meta {
+	margin-top: 8px;
+	font-size: 0.8rem;
+	color: var(--text-muted);
+}
+
+.wm-actions {
+	display: flex;
+	gap: 10px;
+	margin-top: 16px;
+}
+
+.wm-btn-primary {
+	padding: 6px 14px;
+	background: var(--accent);
+	border: none;
+	color: white;
+	border-radius: var(--radius-sm);
+}
+
+.wm-btn-secondary {
+	padding: 6px 14px;
+	background: var(--bg-secondary);
+	border: 1px solid var(--border-medium);
+	color: var(--text-primary);
+	border-radius: var(--radius-sm);
+}
+
+/* MEMBERS */
+.wm-users {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.wm-user-row {
+	display: flex;
+	align-items: center;
+	padding: 8px;
+	background: var(--bg-tertiary);
+	border-radius: var(--radius-sm);
+	border: 1px solid var(--border-subtle);
+}
+
+.wm-user-info {
+	display: flex;
+	align-items: center;
+	flex: 1;
+	gap: 10px;
+}
+
+.wm-avatar {
+	width: 32px;
+	height: 32px;
+	background: var(--accent-soft);
+	border-radius: 50%;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-weight: 600;
+}
+
+.wm-user-name {
+	font-weight: 500;
+}
+
+.wm-user-email {
+	font-size: 0.75rem;
+	color: var(--text-secondary);
+}
+
+.wm-role {
+	width: 120px;
+	padding: 6px;
+	margin-right: 10px;
+	background: var(--bg-secondary);
+	border: 1px solid var(--border-medium);
+	color: var(--text-primary);
+}
+
+.wm-remove-btn {
+	background: transparent;
+	border: none;
+	color: var(--text-secondary);
+	cursor: pointer;
+}
+
+/* ADD USER */
+.wm-add-box {
+	position: relative;
+	margin-top: 16px;
+}
+
+.wm-search-results {
+	position: absolute;
+	top: 36px;
+	left: 0;
+	right: 0;
+	background: var(--bg-elevated);
+	border: 1px solid var(--border-medium);
+	border-radius: var(--radius-sm);
+	max-height: 200px;
+	overflow-y: auto;
+	z-index: 50;
+}
+
+.wm-search-item {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 8px;
+	cursor: pointer;
+}
+
+	.wm-search-item:hover {
+		background: var(--accent-soft);
+	}
+
+.wm-add-row {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	margin-top: 12px;
+}

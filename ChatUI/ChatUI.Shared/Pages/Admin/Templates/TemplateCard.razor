@@ -1,0 +1,66 @@
+﻿@using IIM.Shared.Dtos
+
+<div class="card bg-dark h-100 border @(IsActive ? "border-success" : "border-secondary")">
+    <div class="card-body d-flex flex-column">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+            <div>
+                <h5 class="card-title mb-0">@Template.Name</h5>
+                <small class="text-muted">@Template.Id</small>
+            </div>
+            @if (IsActive)
+            {
+                <span class="badge bg-success ms-2">Active</span>
+            }
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(Template.Description))
+        {
+            <p class="card-text text-muted mb-2">@Template.Description</p>
+        }
+
+        <div class="mt-auto">
+            <div class="small text-muted mb-2">
+                Slots:
+                @RenderSlotBadge("Chat", Template.Models.Chat)
+                @RenderSlotBadge("Reasoning", Template.Models.Reasoning)
+                @RenderSlotBadge("Coding", Template.Models.Coding)
+                @RenderSlotBadge("Embedding", Template.Models.Embedding)
+                @RenderSlotBadge("Vision", Template.Models.Vision)
+                @RenderSlotBadge("Audio", Template.Models.Audio)
+            </div>
+
+            <div class="d-flex gap-2">
+                <button class="btn btn-outline-light btn-sm flex-fill"
+                        @onclick="OnCustomizeClicked">
+                    Customize
+                </button>
+                <button class="btn btn-primary btn-sm flex-fill"
+                        @onclick="OnApplyClicked">
+                    Apply
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public ModelTemplateDto Template { get; set; } = default!;
+    [Parameter] public bool IsActive { get; set; }
+
+    [Parameter] public EventCallback OnCustomize { get; set; }
+    [Parameter] public EventCallback OnApply { get; set; }
+
+    private void OnCustomizeClicked() => OnCustomize.InvokeAsync();
+    private void OnApplyClicked() => OnApply.InvokeAsync();
+
+    private RenderFragment RenderSlotBadge(string name, ModelDefinitionDto? def) => builder =>
+    {
+        var has = def is not null;
+        if (!has) return;
+
+        builder.OpenElement(0, "span");
+        builder.AddAttribute(1, "class", "badge bg-secondary me-1");
+        builder.AddContent(2, name);
+        builder.CloseElement();
+    };
+}

@@ -1,0 +1,176 @@
+﻿@using IIM.Shared.Models
+
+<div class="identity-root">
+
+    <!-- PRIMARY REQUIRED SETUP -->
+    <div class="panel">
+        <h3>System Administrator</h3>
+        <p class="text-muted">This is the first account and will have full access.</p>
+
+        <AdminAccountEditor Model="@Model.Admin"
+                            OnCreated="OnAdminCreated" />
+    </div>
+
+    <!-- ADVANCED OPTIONS (COLLAPSIBLE) -->
+    <div class="panel">
+		@if (showOptions)
+		{
+            <div class="choice-row">
+
+                <!-- SSO Option -->
+                <div class="choice-card" @onclick="ToggleAdvanced">
+                    <div class="choice-title">Add more Users</div>
+                    <div class="choice-subtitle">
+						Roles & Permissions
+                    </div>
+                </div>
+
+                <!-- Continue -->
+                <div class="choice-card primary" @onclick="OnNext">
+                    <div class="choice-title">Continue</div>
+                    <div class="choice-subtitle">
+						User Management Can Be Added Later
+                    </div>
+                </div>
+            </div>
+     
+            
+        
+        }
+
+
+        @if (advanced)
+        {
+            <div class="advanced-content">
+
+                <RoleEditor Roles="@Model.Roles"
+                            OnRolesChanged="OnRolesChanged" />
+
+                <UserListEditor Users="@Model.Users"
+                                AvailableRoles="@Model.Roles" />
+
+
+                @if (showSSOOptions)
+                {
+                <div class="choice-row">
+
+            <!-- SSO Option -->
+            <div class="choice-card" @onclick="ToggleSSO">
+                <div class="choice-title">Add Single Sign-On Provider</div>
+                <div class="choice-subtitle">
+                    Optional — Azure AD / Okta / Identity Provider
+                </div>
+            </div>
+
+            <!-- Continue -->
+            <div class="choice-card primary" @onclick="OnNext">
+                <div class="choice-title">Continue</div>
+                <div class="choice-subtitle">
+                    Skip SSO setup for now
+                </div>
+            </div>
+        </div>
+
+        @if (showSSO)
+        {
+            <div class="panel sso-panel">
+                <SsoEditor Sso="@Model.Sso"
+                           OnSsoChanged="OnSsoChanged" />
+
+                <div class="panel-footer">
+                    <button class="btn-next" @onclick="OnNext">Continue</button>
+                </div>
+            </div>
+        }
+                
+                }
+                
+
+                @if (showSSO)
+                {
+
+					<SsoEditor Sso="@Model.Sso"
+							   OnSsoChanged="OnSsoChanged" />
+
+
+               
+
+                }
+
+            </div>    
+          
+
+                    
+
+                     
+				}   <!-- Continue -->
+		<div class="choice-row">
+			<div class="choice-card primary" @onclick="OnNext">
+					<div class="choice-title">Continue</div>
+					<div class="choice-subtitle">
+						Skip SSO setup for now
+					</div>
+				</div>
+			</div>
+    </div>
+
+    <!-- FOOTER -->
+ 
+</div>
+
+@code {
+    public IdentitySetupModel Model { get; set; } = new();
+    [Parameter] public EventCallback<IdentitySetupModel> OnConfigured { get; set; }
+
+    private bool adminValid { get; set; }
+    private bool advanced { get; set; } = false;
+    private bool showOptions { get; set; } = false;
+    private bool showSSO { get; set; } = false;
+    private bool showSSOOptions { get; set; } = false;
+
+
+    protected override void OnInitialized()
+    {
+        // AGGRESSIVE DEFAULT ROLES
+        if (Model.Roles == null || Model.Roles.Count == 0)
+        {
+            Model.Roles = new()
+            {
+                new() { Name = "SystemAdmin", IsSystem = true },
+                new() { Name = "Viewer",      IsSystem = true },
+                new() { Name = "Investigator",IsSystem = false },
+                new() { Name = "Analyst",     IsSystem = false }
+            };
+        }
+    }
+
+    void ToggleAdvanced() => advanced = !advanced;
+
+    void ToggleSSO() => showSSO = !showSSO;
+
+    Task OnAdminCreated(AdminAccountModel model)
+    {
+        Model.Admin = model;
+        showOptions = true;
+        return Task.CompletedTask;
+    }
+
+    Task OnRolesChanged(List<RoleDefinition> roles)
+    {
+        Model.Roles = roles;
+        showSSOOptions = true;
+        return Task.CompletedTask;
+    }
+
+    Task OnSsoChanged(SsoConfig sso)
+    {
+        Model.Sso = sso;
+        return Task.CompletedTask;
+    }
+
+    async Task OnNext()
+    {
+        Console.WriteLine("About to call OnNext from Identity");
+        await OnConfigured.InvokeAsync(Model);
+    }
+}

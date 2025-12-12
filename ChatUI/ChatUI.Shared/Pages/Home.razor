@@ -1,0 +1,61 @@
+﻿@page "/"
+@using ChatUI.Shared.Services
+@inject IFormFactor FormFactor
+@inject NavigationManager Nav
+
+<PageTitle>Home</PageTitle>
+
+
+<ThemeToggle CurrentTheme="@Theme" CurrentThemeChanged="SetTheme" />
+
+@if (isMaui)
+{
+      <div class="welcome">
+        <h2>Welcome</h2>
+        <p>Select where you'd like to go:</p>
+
+        <div class="nav-buttons">
+
+            <button class="nav-btn" @onclick="() => NavigateToInstall()">
+                Configure System
+            </button>
+
+            <button class="nav-btn secondary" @onclick="() => NavigateToWorkspace()">
+                Open Workspaces
+            </button>
+
+
+        </div>
+    </div>
+}
+else
+{
+    <h1>Hello, world!</h1>
+    <div>Welcome to your new app running on <em>@factor</em> using <em>@platform</em>.</div>
+}
+
+@code {
+    private bool isMaui;
+
+    private string Theme = "dark";
+
+    void SetTheme(string t) => Theme = t;
+
+    private string factor => FormFactor.GetFormFactor();
+    private string platform => FormFactor.GetPlatform();
+
+    protected override void OnInitialized()
+    {
+        isMaui = factor == "Desktop";
+    }
+
+    private void NavigateToInstall()
+    {
+        Nav.NavigateTo("/admin/setup/start");
+	}
+
+    private void NavigateToWorkspace()
+    {
+        Nav.NavigateTo("/workspace");
+    }
+}

@@ -1,0 +1,105 @@
+﻿@using IIM.Shared.Models
+
+<div class="panel users-panel">
+
+    <div class="panel-header">
+        <h3>Additional Users</h3>
+
+        <button type="button"
+                class="btn-add-user"
+                @onclick="AddUser">
+            + Add User
+        </button>
+    </div>
+
+    @if (Users.Count == 0)
+    {
+        <div class="empty-hint">
+            Optional: pre-create Investigator, Analyst, or Supervisor accounts.
+        </div>
+    }
+
+    @foreach (var u in Users)
+    {
+        <div class="user-card">
+
+            <div class="user-card-header">
+                <span>@(string.IsNullOrWhiteSpace(u.UserName) ? "New User" : u.UserName)</span>
+
+                <button type="button"
+                        class="chip-remove user-remove"
+                        @onclick="() => RemoveUser(u)">
+                    ×
+                </button>
+            </div>
+
+            <div class="field-group">
+                <div class="field">
+                    <label>Email</label>
+                    <InputText class="input"
+                               @bind-value="u.Email" />
+                </div>
+
+                <div class="field">
+                    <label>Username</label>
+                    <InputText class="input"
+                               @bind-value="u.UserName" />
+                </div>
+
+                <div class="field">
+                    <label>Password</label>
+                    <InputText class="input"
+                               type="password"
+                               @bind-value="u.Password" />
+                </div>
+            </div>
+
+            <div class="field">
+                <label>Roles</label>
+                <div class="roles-checkbox-row">
+                    @foreach (var role in AvailableRoles)
+                    {
+                        <label class="role-checkbox">
+                            <input type="checkbox"
+                                   checked="@HasRole(u, role.Name)"
+                                   @onchange="e => ToggleRole(u, role.Name, (bool)e.Value!)" />
+                            <span>@role.Name</span>
+                        </label>
+                    }
+                </div>
+            </div>
+
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public List<UserModel> Users { get; set; } = new();
+    [Parameter] public List<RoleDefinition> AvailableRoles { get; set; } = new();
+
+    void AddUser()
+    {
+        Users.Add(new UserModel());
+    }
+
+    void RemoveUser(UserModel user)
+    {
+        Users.Remove(user);
+    }
+
+    bool HasRole(UserModel user, string roleName)
+        => user.Roles.Contains(roleName, StringComparer.OrdinalIgnoreCase);
+
+    void ToggleRole(UserModel user, string roleName, bool isChecked)
+    {
+        if (isChecked)
+        {
+            if (!HasRole(user, roleName))
+                user.Roles.Add(roleName);
+        }
+        else
+        {
+            user.Roles.RemoveAll(r => r.Equals(roleName, StringComparison.OrdinalIgnoreCase));
+        }
+    }
+}

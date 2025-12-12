@@ -1,0 +1,13 @@
+﻿# Docling + OCR
+docling[rapidocr]>=0.5.0
+rapidocr-onnxruntime
+
+# Computer Vision + Layout
+layoutparser
+opencv-python-headless
+Pillow
+numpy
+
+# PyTorch (required for LayoutParser)
+torch==2.3.0+cpu
+--extra-index-url https://download.pytorch.org/whl/cpu

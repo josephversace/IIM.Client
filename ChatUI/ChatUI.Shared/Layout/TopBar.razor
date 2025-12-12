@@ -1,0 +1,122 @@
+﻿@using Blazored.Typeahead
+
+<header class="top-bar">
+    <div class="top-bar-left">
+        <div class="logo">
+            <div class="logo-icon"></div> Workspace
+        </div>
+    </div>
+
+    <div class="view-toggle">
+        @foreach (var mode in ViewModalities)
+        {
+            <button class="view-btn @(ViewMode == mode.Name ? "active" : "")"
+                    @onclick="@(() => OnViewModeChanged.InvokeAsync(mode.Name))">
+                @mode.Value
+            </button>
+        }
+    </div>
+
+    <div class="top-bar-right">
+        <BlazoredTypeahead TItem="ApplicationUser"
+                           TValue="ApplicationUser"
+                           @bind-Value="Selected"
+                           SearchMethod="SearchUsers"
+                           MinimumLength="1"
+                           Debounce="200"
+                           placeholder="Search...">
+
+            <SelectedTemplate Context="user">
+                <div class="typeahead-selected">
+                    <span>@user.UserName</span>
+                </div>
+            </SelectedTemplate>
+
+            <ResultTemplate Context="user">
+                <div class="typeahead-result">
+                    <strong>@user.UserName</strong>
+                    <div class="typeahead-sub">@user.Email</div>
+                </div>
+            </ResultTemplate>
+
+            <NotFoundTemplate>
+                <div class="typeahead-not-found">
+                    No users found.
+                </div>
+            </NotFoundTemplate>
+
+        </BlazoredTypeahead>
+
+        <ThemeToggle CurrentTheme="Theme" CurrentThemeChanged="SetTheme" />
+        <div class="avatar"></div>
+    </div>
+</header>
+
+@code {
+    [Parameter] public string ViewMode { get; set; } = "chat";
+    [Parameter] public List<ViewModality> ViewModalities { get; set; } = new();
+    [Parameter] public EventCallback<string> OnViewModeChanged { get; set; }
+
+    [Parameter] public ApplicationUser? Selected { get; set; }
+    [Parameter] public EventCallback<ApplicationUser?> SelectedChanged { get; set; }
+
+    private string Theme = "dark";
+
+    // Mock data
+    private static readonly List<ApplicationUser> MockUsers = new()
+    {
+        new ApplicationUser { Id = "1", UserName = "alice.johnson", Email = "alice.johnson@example.com", DisplayName = "Alice Johnson" },
+        new ApplicationUser { Id = "2", UserName = "bob.smith", Email = "bob.smith@example.com", DisplayName = "Bob Smith" },
+        new ApplicationUser { Id = "3", UserName = "carol.williams", Email = "carol.williams@example.com", DisplayName = "Carol Williams" },
+        new ApplicationUser { Id = "4", UserName = "david.brown", Email = "david.brown@example.com", DisplayName = "David Brown" },
+        new ApplicationUser { Id = "5", UserName = "emma.davis", Email = "emma.davis@example.com", DisplayName = "Emma Davis" },
+        new ApplicationUser { Id = "6", UserName = "frank.miller", Email = "frank.miller@example.com", DisplayName = "Frank Miller" },
+        new ApplicationUser { Id = "7", UserName = "grace.wilson", Email = "grace.wilson@example.com", DisplayName = "Grace Wilson" },
+        new ApplicationUser { Id = "8", UserName = "henry.moore", Email = "henry.moore@example.com", DisplayName = "Henry Moore" },
+    };
+
+    private async Task<IEnumerable<ApplicationUser>> SearchUsers(string searchText)
+    {
+        // Simulate async delay
+        await Task.Delay(50);
+
+        if (string.IsNullOrWhiteSpace(searchText))
+            return Enumerable.Empty<ApplicationUser>();
+
+        var lowerSearch = searchText.ToLowerInvariant();
+
+        return MockUsers.Where(u =>
+            u.UserName.Contains(lowerSearch, StringComparison.OrdinalIgnoreCase) ||
+            u.Email.Contains(lowerSearch, StringComparison.OrdinalIgnoreCase) ||
+            (u.DisplayName?.Contains(lowerSearch, StringComparison.OrdinalIgnoreCase) ?? false));
+    }
+
+    protected override void OnInitialized()
+    {
+        if (ViewModalities.Count == 0)
+        {
+            ViewModalities = new List<ViewModality>
+            {
+                new ViewModality { Name = "canvas", Value = "Desktop" },
+                new ViewModality { Name = "split", Value = "Split" },
+                new ViewModality { Name = "chat", Value = "Assistant" }
+            };
+        }
+    }
+
+    private void SetTheme(string t) => Theme = t;
+
+    public class ViewModality
+    {
+        public string Name { get; set; } = "";
+        public string Value { get; set; } = "";
+    }
+
+    public class ApplicationUser
+    {
+        public string Id { get; set; } = "";
+        public string UserName { get; set; } = "";
+        public string Email { get; set; } = "";
+        public string? DisplayName { get; set; }
+    }
+}

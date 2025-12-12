@@ -1,0 +1,82 @@
+﻿@page "/register"
+@using ChatUI.Shared.Services
+@using IIM.Shared.Models
+@inject AuthClient Auth
+@inject NavigationManager Nav
+
+
+<div class="auth-container">
+    <div class="auth-card">
+        <h2>Create Account</h2>
+
+        <div class="input-group">
+            <input @bind="Email"
+                   placeholder="Email"
+                   type="email"
+                   autocomplete="username" />
+        </div>
+
+        <div class="input-group">
+            <input @bind="Password"
+                   placeholder="Password"
+                   type="password"
+                   autocomplete="new-password" />
+        </div>
+
+        <div class="input-group">
+            <input @bind="Confirm"
+                   placeholder="Confirm Password"
+                   type="password"
+                   autocomplete="new-password" />
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(Error))
+        {
+            <p class="error">@Error</p>
+        }
+
+        <button @onclick="DoRegister" class="login-btn">Create Account</button>
+
+        <div class="extra-links">
+            <a href="/login">Back to login</a>
+        </div>
+    </div>
+</div>
+
+@code {
+    // Local fields instead of binding directly to RegisterRequest
+    string Email = string.Empty;
+    string Password = string.Empty;
+    string Confirm = string.Empty;
+    string? Error;
+
+    async Task DoRegister()
+    {
+        Error = null;
+
+        if (string.IsNullOrWhiteSpace(Email) || string.IsNullOrWhiteSpace(Password))
+        {
+            Error = "Email and password are required.";
+            return;
+        }
+
+        if (Password != Confirm)
+        {
+            Error = "Passwords do not match.";
+            return;
+        }
+
+        var req = new RegisterRequest(Email, Password);
+
+        bool ok = await Auth.RegisterAsync(req);
+
+        if (ok)
+        {
+            Nav.NavigateTo("/login", forceLoad: true);
+        }
+        else
+        {
+            Error = "Registration failed.";
+        }
+    }
+}

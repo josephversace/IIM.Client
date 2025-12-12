@@ -1,0 +1,94 @@
+﻿@page "/workspace"
+@page "/workspace/{WorkspaceId:guid}"
+
+@using ChatUI.Shared.Components
+
+@using ChatUI.Shared.Services
+@using ChatUI.Shared.States
+@using IIM.Shared.Models
+@using IIM.Shared.Models.Core
+@implements IDisposable
+
+@inject ApiClient Api
+@inject WorkspaceEventBus WorkspaceEvents
+
+<AppShell ViewMode="@ViewMode" OnViewModeChanged="SetViewMode">
+    <Sidebar MemoryItems="@MemoryItems" Agents="@Agents" />
+
+    <CanvasPanel Visible="@(ViewMode != "chat")" />
+
+    <ChatPanel Messages="@Messages" Visible="@(ViewMode != "canvas")" />
+</AppShell>
+
+@code {
+
+    [Parameter] public Guid WorkspaceId { get; set; }
+
+    protected override void OnInitialized()
+    {
+        WorkspaceEvents.ViewModeChanged += OnViewModeChangedFromEvents;
+    }
+
+    private void OnViewModeChangedFromEvents(string mode)
+    {
+        ViewMode = mode;
+        InvokeAsync(StateHasChanged);
+    }
+
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // Navigated to /workspace (no ID)
+        if (WorkspaceId == Guid.Empty)
+        {
+            WorkspaceEvents.ClearWorkspace();
+            Messages.Clear();      // reset workspace-specific messages
+            return;
+        }
+
+        // Load workspace from API
+        var ws = await Api.GetWorkspaceAsync(WorkspaceId, CancellationToken.None);
+
+        if (ws != null)
+        {
+            WorkspaceEvents.SetWorkspace(ws); // Automatically fires WorkspaceOpened
+            Messages.Clear();                // reset when switching workspaces
+        }
+        else
+        {
+            WorkspaceEvents.ClearWorkspace();
+            Messages.Clear();
+        }
+    }
+
+    public void Dispose()
+    {
+        WorkspaceEvents.ViewModeChanged -= OnViewModeChangedFromEvents;
+    }
+
+
+    string ViewMode = "chat";
+
+    void SetViewMode(string mode) => ViewMode = mode;
+
+    // ——————————————————————————————————————————
+    //  STATIC DATA (memory + agents)
+    //  These are UI-only and independent of workspace
+    // ——————————————————————————————————————————
+    List<MemoryItem> MemoryItems = new()
+    {
+        new MemoryItem("🎯","Works with Blazor & SQL Server","Pinned"),
+        new MemoryItem("💻","AMD Strix Halo, 128GB RAM","Hardware"),
+        new MemoryItem("🔐","Prefers local AI models","Preference")
+    };
+
+    List<AgentItem> Agents = new()
+    {
+        new AgentItem("Research: Text-to-SQL","Monitoring new papers...","running"),
+        new AgentItem("RAG Performance Test","Waiting for model load","waiting"),
+        new AgentItem("Daily DB Health Check","Completed 2h ago","idle")
+    };
+
+    // Workspace-specific message history
+    List<Message> Messages = new();
+}

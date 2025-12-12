@@ -1,0 +1,55 @@
+﻿@page "/login"
+@using ChatUI.Shared.Services
+@using IIM.Shared.Models
+@inject AuthClient Auth
+@inject NavigationManager Nav
+
+<div class="auth-container">
+    <div class="auth-card">
+        <h2>Sign In</h2>
+
+        <div class="input-group">
+            <input @bind="Email" placeholder="Email" type="email" autocomplete="username" />
+        </div>
+
+        <div class="input-group">
+            <input @bind="Password" placeholder="Password" type="password" autocomplete="current-password" />
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(ErrorMessage))
+        {
+            <p class="error">@ErrorMessage</p>
+        }
+
+        <button @onclick="LoginUser" class="login-btn">Login</button>
+    </div>
+</div>
+
+@code {
+    string Email = "";
+    string Password = "";
+    string? ErrorMessage;
+
+    async Task LoginUser()
+    {
+        ErrorMessage = null;
+
+        var req = new LoginRequest(Email, Password);
+        var result = await Auth.LoginAsync(req);
+
+        if (result is null)
+        {
+            ErrorMessage = "Invalid login.";
+            return;
+        }
+
+        if (result.MfaRequired)
+        {
+            Nav.NavigateTo($"/mfa?user={result.UserId}");
+            return;
+        }
+
+        // Cookie is already set → just redirect
+        Nav.NavigateTo("/dashboard", forceLoad: true);
+    }
+}

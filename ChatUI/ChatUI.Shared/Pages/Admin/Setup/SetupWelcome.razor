@@ -1,0 +1,35 @@
+@* SetupWelcome.razor - The opening "Your AI. Your data." screen *@
+
+<div class="setup-welcome">
+    <div class="welcome-content">
+        <h1 class="welcome-title">
+            Your AI.
+        </h1>
+        <h1 class="welcome-title accent">
+            Your data.
+        </h1>
+        
+        <p class="welcome-subtitle">
+            Private AI that runs entirely on your machine.
+            No cloud. No surveillance. Just you and your assistant.
+        </p>
+        
+        <button class="btn-primary-large" @onclick="Continue">
+            Get started
+            <svg class="btn-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M5 12h14M12 5l7 7-7 7"/>
+            </svg>
+        </button>
+        
+        <p class="welcome-note">Setup takes about 2 minutes.</p>
+    </div>
+</div>
+
+@code {
+    [Parameter] public EventCallback OnContinue { get; set; }
+    
+    private async Task Continue()
+    {
+        await OnContinue.InvokeAsync();
+    }
+}

@@ -1,0 +1,15 @@
+﻿.attachment-chip {
+	background: var(--accent-soft);
+	border: 1px solid var(--border-medium);
+	color: var(--accent);
+}
+
+.attachment-remove {
+	background: var(--bg-glass);
+	color: var(--text-inverse-soft);
+}
+
+	.attachment-remove:hover {
+		background: var(--danger-soft);
+		color: var(--danger);
+	}

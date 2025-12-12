@@ -1,0 +1,152 @@
+﻿@using ChatUI.Shared.Utils
+@using IIM.Shared.Models
+@using Markdig
+@inject IJSRuntime JS
+
+@if (Visible)
+{
+    <div class="artifact-slideover">
+        <div class="slideover-header">
+            <div class="slideover-title">
+                <span class="slideover-type">@Artifact.Type</span>
+                <h2>@Artifact.Title</h2>
+            </div>
+
+            <button class="slideover-close" @onclick="Close">×</button>
+        </div>
+
+        <div class="slideover-meta">
+            <div><strong>Created:</strong> @Artifact.CreatedUtc.ToLocalTime()</div>
+
+            @if (!string.IsNullOrWhiteSpace(Artifact.FileName))
+            {
+                <div><strong>File:</strong> @Artifact.FileName</div>
+                <div><strong>Content Type:</strong> @Artifact.ContentType</div>
+                <div><strong>Size:</strong> @Artifact.SizeBytes:n0 bytes</div>
+            }
+
+            @if (Artifact.Tags?.Any() == true)
+            {
+                <div class="tag-row">
+                    @foreach (var t in Artifact.Tags)
+                    {
+                        <span class="tag-pill">@t</span>
+                    }
+                </div>
+            }
+        </div>
+
+        <div class="slideover-content">
+          
+            @((MarkupString)_visibleContent)
+
+            @if (!string.IsNullOrWhiteSpace(_hiddenReasoning))
+            {
+                <div class="reasoning-toggle" @onclick="ToggleReasoning">
+                    <span>@(ShowReasoning ? "Hide internal reasoning" : "Show internal reasoning")</span>
+                </div>
+
+                @if (ShowReasoning)
+                {
+                    <pre class="reasoning-block">@_hiddenReasoning</pre>
+                }
+            }
+        </div>
+
+
+
+        <div class="slideover-footer">
+            <button class="footer-btn" @onclick="Copy">Copy</button>
+            <button class="footer-btn" @onclick="Edit">Edit</button>
+            <button class="footer-btn destructive" @onclick="Delete">Delete</button>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public CanvasArtifact Artifact { get; set; }
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+
+    [Parameter] public EventCallback<CanvasArtifact> OnEdit { get; set; }
+    [Parameter] public EventCallback<string> OnDelete { get; set; }
+
+    private void Close() => VisibleChanged.InvokeAsync(false);
+
+    private string _visibleContent = "";
+    private string _hiddenReasoning = "";
+
+    private bool ShowReasoning = false;
+
+    private void ToggleReasoning()
+    {
+        ShowReasoning = !ShowReasoning;
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (Visible && Artifact != null)
+        {
+            RenderContent();
+        }
+    }
+
+
+    private async Task Copy()
+        => await JS.InvokeVoidAsync("navigator.clipboard.writeText", Artifact.Content ?? "");
+
+    private Task Edit() => OnEdit.InvokeAsync(Artifact);
+    private Task Delete() => OnDelete.InvokeAsync(Artifact.Id);
+
+
+    private string RenderContent()
+    {
+        if (Artifact == null || string.IsNullOrWhiteSpace(Artifact.Content))
+            return "";
+
+        var content = Artifact.Content;
+
+        // Extract <think>...</think>
+        _hiddenReasoning = ExtractThinkBlock(ref content);
+
+        // Clean up bad table tags some models leak
+        content = content
+            .Replace("<th>", "", StringComparison.OrdinalIgnoreCase)
+            .Replace("</th>", "", StringComparison.OrdinalIgnoreCase);
+
+        // If the content *looks like* real HTML, trust it
+        if (content.TrimStart().StartsWith("<p>") ||
+            content.TrimStart().StartsWith("<h") ||
+            content.TrimStart().StartsWith("<div>"))
+        {
+            _visibleContent = content;
+            return _visibleContent;
+        }
+
+        // Otherwise treat as Markdown
+        var pipeline = new MarkdownPipelineBuilder()
+            .UseAdvancedExtensions()
+            .Build();
+
+        _visibleContent = Markdown.ToHtml(content, pipeline);
+        return _visibleContent;
+    }
+
+    private string ExtractThinkBlock(ref string content)
+    {
+        var start = content.IndexOf("<think>", StringComparison.OrdinalIgnoreCase);
+        var end = content.IndexOf("</think>", StringComparison.OrdinalIgnoreCase);
+
+        if (start < 0 || end < 0)
+            return "";
+
+        var thinkContent = content.Substring(start + 7, end - (start + 7)).Trim();
+
+        // Remove from visible content
+        content = content.Remove(start, (end + 8) - start);
+
+        return thinkContent;
+    }
+
+
+}

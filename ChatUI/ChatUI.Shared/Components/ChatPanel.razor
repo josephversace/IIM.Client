@@ -1,0 +1,808 @@
+﻿@using ChatUI.Shared.Services
+@using ChatUI.Shared.States
+@using IIM.Shared.Models
+@using IIM.Shared.Models.Core
+@using Markdig
+@using Microsoft.Agents.AI
+@using Microsoft.Agents.AI.AGUI
+@using Microsoft.Extensions.AI
+@using Microsoft.AspNetCore.Components.Forms
+@using System.Text
+@inject HttpClient Http
+@inject IApiSettings ApiSettings
+@inject IJSRuntime JSRuntime
+@inject ApiClient Api
+@inject WorkspaceEventBus WorkspaceEvents
+
+@if (!Visible)
+{
+    return;
+}
+
+<div class="chat-panel">
+    <div class="chat-header">
+        <div class="chat-title">Assistant</div>
+
+        <button class="icon-btn" @onclick="ClearChat" title="Clear chat">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" />
+            </svg>
+        </button>
+    </div>
+
+    <div class="chat-messages" @ref="_messagesContainer">
+        @if (Messages.Count == 0 && !IsStreaming)
+        {
+            <div class="empty-state">
+                <div class="empty-title">Start a Conversation</div>
+                <div class="empty-desc">Send a message to get started.</div>
+            </div>
+        }
+        else
+        {
+            @foreach (var msg in Messages)
+            {
+                <div class="message-card @msg.Role @(msg.IsPinned ? "pinned" : "") @(msg.IsReasoning ? "reasoning" : "")">
+                @*     <div class="message-card-header">
+                        <div class="message-meta">
+                            <div class="message-avatar @msg.Role"></div>
+                            <span class="message-role">@(msg.Role == "user" ? "You" : "Assistant")</span>
+                            <span class="message-time">@msg.Timestamp.ToString("h:mm tt")</span>
+
+                            @if (msg.IsReasoning)
+                            {
+                                <span class="mode-badge reasoning">🧠 Reasoning</span>
+                            }
+
+                            @if (!string.IsNullOrEmpty(msg.Tag))
+                            {
+                                <span class="message-tag @msg.Tag">@msg.Tag</span>
+                            }
+
+                            @if (msg.IsPinned)
+                            {
+                                <span class="pinned-badge">📌</span>
+                            }
+                        </div>
+
+                        @if (msg.Role == "assistant")
+                        {
+                            <div class="message-actions">
+                                <button class="action-btn @(CopiedMessageId == msg.Id ? "copied" : "")"
+                                        @onclick="() => CopyToClipboard(msg)">
+                                    @if (CopiedMessageId == msg.Id)
+                                    {
+                                        <svg width="14" height="14" viewBox="0 0 24 24">
+                                            <polyline points="20 6 9 17 4 12" />
+                                        </svg>
+                                    }
+                                    else
+                                    {
+                                        <svg width="14" height="14" viewBox="0 0 24 24">
+                                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                                            <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" />
+                                        </svg>
+                                    }
+                                </button>
+
+                                <div class="tag-dropdown">
+                                    <button class="action-btn" @onclick="() => ToggleTagMenu(msg.Id)">
+                                        <svg width="14" height="14" viewBox="0 0 24 24">
+                                            <path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48" />
+                                        </svg>
+                                    </button>
+
+                                    @if (ActiveTagMenuId == msg.Id)
+                                    {
+                                        <div class="tag-menu">
+                                            @foreach (var tag in PredefinedTags)
+                                            {
+                                                <button class="tag-option @(msg.Tag == tag ? "active" : "")"
+                                                        @onclick="@(() => TagAs(msg, tag))">
+                                                    @tag
+                                                </button>
+                                            }
+
+                                            @if (!string.IsNullOrEmpty(msg.Tag))
+                                            {
+                                                <hr class="tag-divider" />
+                                                <button class="tag-option remove"
+                                                        @onclick="() => TagAs(msg, null)">
+                                                    Remove tag
+                                                </button>
+                                            }
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+ *@
+              
+
+                    <div class="message-card-body">
+                        @if (msg.Role == "assistant")
+						{
+							<div class="">
+								<div class="message-meta">
+									<div class="message-avatar assistant"></div>
+									<span class="message-role">Assistant</span>
+
+									<span class="streaming-indicator">
+										<span class="streaming-dot"></span>
+									</span>
+								</div>
+							</div>
+                            @* Hidden reasoning toggle *@
+                            @if (msg.IsReasoning && !string.IsNullOrEmpty(msg.HiddenReasoning))
+                            {
+                                <details class="think-block">
+                                    <summary>Thinking…</summary>
+                                    <pre>@msg.HiddenReasoning</pre>
+                                </details>
+                            }
+
+                            <div class="message-actions">
+                                <button class="action-btn @(CopiedMessageId == msg.Id ? "copied" : "")"
+                                        @onclick="() => CopyToClipboard(msg)">
+                                    @if (CopiedMessageId == msg.Id)
+                                    {
+                                        <svg width="14" height="14" viewBox="0 0 24 24">
+                                            <polyline points="20 6 9 17 4 12" />
+                                        </svg>
+                                    }
+                                    else
+                                    {
+                                        <svg width="14" height="14" viewBox="0 0 24 24">
+                                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                                            <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" />
+                                        </svg>
+                                    }
+                                </button>
+
+                                <div class="tag-dropdown">
+                                    <button class="action-btn" @onclick="() => ToggleTagMenu(msg.Id)">
+                                        <svg width="14" height="14" viewBox="0 0 24 24">
+                                            <path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48" />
+                                        </svg>
+                                    </button>
+
+                                    @if (ActiveTagMenuId == msg.Id)
+                                    {
+                                        <div class="tag-menu">
+                                            @foreach (var tag in PredefinedTags)
+                                            {
+                                                <button class="tag-option @(msg.Tag == tag ? "active" : "")"
+                                                        @onclick="@(() => TagAs(msg, tag))">
+                                                    @tag
+                                                </button>
+                                            }
+
+                                            @if (!string.IsNullOrEmpty(msg.Tag))
+                                            {
+                                                <hr class="tag-divider" />
+                                                <button class="tag-option remove"
+                                                        @onclick="() => TagAs(msg, null)">
+                                                    Remove tag
+                                                </button>
+                                            }
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+
+
+                            @((MarkupString)Markdown.ToHtml(msg.Text ?? "", _pipeline))
+                        }
+                        else
+                        {
+                            <p>@msg.Text</p>
+
+                            @* Show attachments on user messages *@
+                            @if (msg.Attachments?.Count > 0)
+                            {
+                                <div class="message-attachments">
+                                    @foreach (var att in msg.Attachments)
+                                    {
+                                        <div class="attachment-chip">
+                                            <svg class="attachment-chip-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                                <path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48" />
+                                            </svg>
+                                            <span class="attachment-chip-name">@att.FileName</span>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                        }
+                    </div>
+                </div>
+            }
+
+            @if (IsStreaming)
+            {
+                <div class="message-card assistant streaming @(UseReasoningMode ? "reasoning" : "")">
+                    <div class="">
+                        <div class="message-meta">
+                            <div class="message-avatar assistant"></div>
+                            <span class="message-role">Assistant</span>
+
+                            <span class="streaming-indicator">
+                                <span class="streaming-dot"></span>
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="message-card-body">
+                        @if (UseReasoningMode && !string.IsNullOrEmpty(StreamingHiddenReasoning))
+                        {
+                            <details class="think-block">
+                                <summary>Thinking…</summary>
+                                <pre>@StreamingHiddenReasoning</pre>
+                            </details>
+                        }
+
+                        @if (string.IsNullOrEmpty(StreamingVisibleText))
+                        {
+                            <div class="typing-indicator">
+                                <span class="typing-dot"></span>
+                                <span class="typing-dot"></span>
+                                <span class="typing-dot"></span>
+                            </div>
+                        }
+                        else
+                        {
+                            @((MarkupString)Markdown.ToHtml(StreamingVisibleText, _pipeline))
+                        }
+                    </div>
+                </div>
+            }
+        }
+    </div>
+
+    <div class="chat-input-area">
+        @* Attachment preview - shown above input when files are pending *@
+        @if (_pendingAttachments.Count > 0)
+        {
+            <div class="attachment-preview">
+                @foreach (var att in _pendingAttachments)
+                {
+                    var isProcessing = _processingAttachmentNames.Contains(att.Name);
+
+                    <div class="attachment-pill @(isProcessing ? "processing" : "")">
+                        <svg class="attachment-pill-icon" viewBox="0 0 24 24"
+                             fill="none" stroke="currentColor" stroke-width="2">
+                            @* existing icon logic *@
+                        </svg>
+
+                        <span class="attachment-pill-name">@TruncateFileName(att.Name, 24)</span>
+                        <span class="attachment-pill-size">@FormatFileSize(att.Size)</span>
+
+                        @if (isProcessing)
+                        {
+                            <svg class="attachment-spinner" viewBox="0 0 50 50">
+                                <circle class="path"
+                                        cx="25" cy="25" r="20"
+                                        fill="none"
+                                        stroke-width="4" />
+                            </svg>
+                        }
+                        else
+                        {
+                            <button class="attachment-pill-remove"
+                                    @onclick="() => RemoveAttachment(att)"
+                                    title="Remove">
+                                <svg viewBox="0 0 24 24" fill="none"
+                                     stroke="currentColor" stroke-width="2">
+                                    <line x1="18" y1="6" x2="6" y2="18" />
+                                    <line x1="6" y1="6" x2="18" y2="18" />
+                                </svg>
+                            </button>
+                        }
+                    </div>
+                }
+
+            </div>
+        }
+
+        <div class="chat-input-wrapper">
+            @* Hidden file input *@
+            <InputFile @ref="_fileInput"
+                       OnChange="OnFileSelected"
+                       multiple
+                       accept="image/*,.pdf,.doc,.docx,.txt,.md,.csv,.json,.xml"
+                       style="display: none;"
+                       id="chat-file-input" />
+
+            @* Attachment button *@
+            <button class="input-action-btn" @onclick="TriggerFileInput" title="Attach files" disabled="@IsStreaming">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48" />
+                </svg>
+            </button>
+
+            <textarea class="chat-input"
+                      @bind="InputText"
+                      @bind:event="oninput"
+                      @onkeydown="HandleKeyDown"
+                      disabled="@IsStreaming"
+                      placeholder="Type your message..."
+                      rows="1"></textarea>
+
+            @if (!IsStreaming)
+            {
+                <button class="send-btn" @onclick="Send" disabled="@(string.IsNullOrWhiteSpace(InputText) && _pendingAttachments.Count == 0)">
+                    <svg width="20" height="20" viewBox="0 0 24 24">
+                        <line x1="22" y1="2" x2="11" y2="13" />
+                        <polygon points="22 2 15 22 11 13 2 9 22 2" />
+                    </svg>
+                </button>
+            }
+            else
+            {
+                <button class="send-btn stop" @onclick="StopStreaming">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                        <rect x="6" y="6" width="12" height="12" rx="2" />
+                    </svg>
+                </button>
+            }
+        </div>
+
+        <div class="input-options">
+            <div class="mode-toggle">
+                <button class="mode-pill @(UseReasoningMode ? "" : "active")"
+                        @onclick="() => SetMode(false)"
+                        disabled="@IsStreaming">
+                    💬 Primary
+                </button>
+
+                <button class="mode-pill reasoning @(UseReasoningMode ? "active" : "")"
+                        @onclick="() => SetMode(true)"
+                        disabled="@IsStreaming">
+                    🧠 Secondary
+                </button>
+            </div>
+
+            <div class="input-hint">
+                <kbd>Enter</kbd> to send · <kbd>Shift+Enter</kbd> for newline
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public List<Message> Messages { get; set; } = new();
+
+    private List<IBrowserFile> _pendingAttachments = new();
+    private InputFile? _fileInput;
+
+    private int _processingCount = 0;
+    private ElementReference _messagesContainer;
+    private CancellationTokenSource? _streamCts;
+
+    private string InputText = "";
+    private bool IsStreaming = false;
+    private bool IsProcessingAttachments = false;
+    private HashSet<string> _processingAttachmentNames { get; set; } = new();
+
+    private bool UseReasoningMode = false;
+
+    private string? ActiveTagMenuId;
+    private string? CopiedMessageId;
+
+    private string StreamingVisibleText = "";
+    private string StreamingHiddenReasoning = "";
+    private bool IsInsideThinkBlock = false;
+    private string _rolling = "";
+
+    private bool _sendInProgress = false;
+
+    private const long MaxFileSize = 10 * 1024 * 1024;
+
+    private readonly string[] PredefinedTags = { "Note", "Code", "Plan", "Research", "File" };
+
+    private static readonly MarkdownPipeline _pipeline = new MarkdownPipelineBuilder().UseAdvancedExtensions().Build();
+
+    private bool CanSend => !string.IsNullOrWhiteSpace(InputText) || _pendingAttachments.Count > 0;
+    private string GetPlaceholder() => IsProcessingAttachments ? "Processing attachments..." : "Type your message...";
+
+    protected override void OnInitialized() => WorkspaceEvents.WorkspaceChanged += OnWorkspaceChanged;
+
+    private void OnWorkspaceChanged() => _ = InvokeAsync(() => { StopStreaming(); ClearChat(); StateHasChanged(); });
+
+    private async Task TriggerFileInput() => await JSRuntime.InvokeVoidAsync("eval", "document.getElementById('chat-file-input').click()");
+
+    private void OnFileSelected(InputFileChangeEventArgs e)
+    {
+        foreach (var f in e.GetMultipleFiles(10))
+            if (f.Size <= MaxFileSize)
+                _pendingAttachments.Add(f);
+        StateHasChanged();
+    }
+
+    private void RemoveAttachment(IBrowserFile file) { _pendingAttachments.Remove(file); StateHasChanged(); }
+
+    /// <summary>
+    /// Main send flow:
+    /// 1. If attachments exist, process them FIRST via /api/attachments/process
+    /// 2. Build context that includes extracted text
+    /// 3. Send to AI with full context
+    /// </summary>
+  
+
+    private async Task Send()
+    {
+        // Prevent re-entry or sending while busy
+        if (_sendInProgress || !CanSend || IsStreaming) return;
+        _sendInProgress = true;
+
+        try
+        {
+            // Capture initial state
+            var userText = InputText;
+            var filesToProcess = _pendingAttachments.ToList();
+
+            // Reset input box immediately (but DO NOT clear attachments yet)
+            InputText = "";
+            StateHasChanged();
+
+            List<ProcessedAttachment>? processedAttachments = null;
+
+            // ---------------------------------------------------------
+            // STEP 1 — PROCESS ATTACHMENTS *BEFORE* starting the chat
+            // ---------------------------------------------------------
+            if (filesToProcess.Count > 0)
+            {
+                _processingCount = filesToProcess.Count;
+                IsProcessingAttachments = true;
+                StateHasChanged(); // Show "processing" state
+
+                try
+                {
+                    _processingAttachmentNames = filesToProcess.Select(f => f.Name).ToHashSet();
+
+                    StateHasChanged();
+
+
+                    // Process attachments sequentially or in parallel depending on implementation
+                    processedAttachments = await ProcessAttachmentsAsync(filesToProcess);
+                }
+                finally
+                {
+                    // Remove attachments *only after* processing is done
+                    _pendingAttachments.Clear();
+
+                    IsProcessingAttachments = false;
+                    _processingCount = 0;
+                    StateHasChanged();
+                }
+            }
+
+            // ---------------------------------------------------------
+            // STEP 2 — ADD USER MESSAGE TO UI
+            // ---------------------------------------------------------
+            var userMessage = new Message("user", userText, "You")
+            {
+                IsReasoning = UseReasoningMode
+                // Attachments = processedAttachments // optional later
+            };
+            Messages.Add(userMessage);
+
+            // ---------------------------------------------------------
+            // STEP 3 — BUILD AI PROMPT INCLUDING ATTACHMENT CONTEXT
+            // ---------------------------------------------------------
+            
+            string uiPreview;
+            
+            var aiPrompt = BuildAIPrompt(userText, processedAttachments, out uiPreview);
+
+
+            // ---------------------------------------------------------
+            // STEP 4 — STREAM THE RESPONSE
+            // ---------------------------------------------------------
+            await StreamResponseAsync(aiPrompt);
+        }
+        finally
+        {
+            _sendInProgress = false;  // Always release lock
+        }
+    }
+
+    /// <summary>
+    /// Builds the complete prompt for the AI, injecting attachment content
+    /// </summary>
+    private string BuildAIPrompt(
+     string userText,
+     List<ProcessedAttachment>? attachments,
+     out string uiPreview)
+    {
+        var sb = new StringBuilder();
+        var preview = new StringBuilder();
+
+        foreach (var att in attachments ?? Enumerable.Empty<ProcessedAttachment>())
+        {
+            if (!string.IsNullOrEmpty(att.ExtractedText))
+            {
+                // FULL text → AI only
+                sb.AppendLine($"<attachment name=\"{att.Name}\">");
+                sb.AppendLine(att.ExtractedText);
+                sb.AppendLine("</attachment>");
+
+                // SHORT preview → UI
+                preview.AppendLine($"📄 {att.Name}");
+                preview.AppendLine(att.ExtractedText.Length > 800
+                    ? att.ExtractedText[..200] + "…"
+                    : att.ExtractedText);
+                preview.AppendLine();
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(userText))
+        {
+            sb.AppendLine("User message:");
+            sb.AppendLine(userText);
+        }
+
+        uiPreview = preview.ToString();
+        return sb.ToString();
+    }
+
+    /// <summary>
+    /// Streams response from the AI agent
+    /// </summary>
+    private async Task StreamResponseAsync(string currentPrompt)
+    {
+        IsStreaming = true;
+        StreamingVisibleText = "";
+        StreamingHiddenReasoning = "";
+        _rolling = "";
+        IsInsideThinkBlock = false;
+        _streamCts = new CancellationTokenSource();
+        StateHasChanged();
+
+        try
+        {
+            // Build full conversation history
+            var history = new List<ChatMessage>();
+
+            foreach (var m in Messages)
+            {
+                var role = m.Role == "user" ? ChatRole.User : ChatRole.Assistant;
+
+                // For the LAST user message, use our enriched prompt
+                if (m == Messages.Last() && m.Role == "user")
+                {
+                    history.Add(new ChatMessage(role, currentPrompt));
+                }
+                else
+                {
+                    history.Add(new ChatMessage(role, m.Text));
+                }
+            }
+
+            await foreach (var update in CurrentAgent.RunStreamingAsync(history.ToArray(), CurrentThread, cancellationToken: _streamCts.Token))
+            {
+                foreach (var content in update.Contents)
+                {
+                    if (content is TextContent t && !string.IsNullOrEmpty(t.Text))
+                    {
+                        ProcessStreamToken(t.Text);
+                    }
+                }
+            }
+
+            // Save completed message
+            if (!string.IsNullOrEmpty(StreamingVisibleText))
+            {
+                Messages.Add(new Message("assistant", StreamingVisibleText, "Assistant")
+                {
+                    IsReasoning = UseReasoningMode,
+                    HiddenReasoning = StreamingHiddenReasoning
+                });
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Streaming error: {ex.Message}");
+        }
+        finally
+        {
+            IsStreaming = false;
+            _streamCts?.Dispose();
+            _streamCts = null;
+            StateHasChanged();
+        }
+    }
+
+    private void ProcessStreamToken(string text)
+    {
+        _rolling += text;
+        if (_rolling.Length > 40) _rolling = _rolling[^40..];
+
+        if (!IsInsideThinkBlock && _rolling.Contains("<think"))
+        {
+            IsInsideThinkBlock = true;
+            _rolling = "";
+            StateHasChanged();
+            return;
+        }
+
+        if (IsInsideThinkBlock && _rolling.Contains("</think"))
+        {
+            IsInsideThinkBlock = false;
+            _rolling = "";
+            StateHasChanged();
+            return;
+        }
+
+        if (IsInsideThinkBlock)
+            StreamingHiddenReasoning += text;
+        else
+            StreamingVisibleText += text;
+
+        StateHasChanged();
+    }
+
+    /// <summary>
+    /// Calls the attachment processing endpoint for each file
+    /// </summary>
+    private async Task<List<ProcessedAttachment>> ProcessAttachmentsAsync(List<IBrowserFile> files)
+    {
+        var results = new List<ProcessedAttachment>();
+
+        foreach (var file in files)
+        {
+            var processed = new ProcessedAttachment
+            {
+                Name = file.Name,
+                ContentType = file.ContentType,
+                Size = file.Size
+            };
+
+            try
+            {
+                // Read file bytes
+                using var stream = file.OpenReadStream(MaxFileSize);
+                using var ms = new MemoryStream();
+                await stream.CopyToAsync(ms);
+                var bytes = ms.ToArray();
+
+                // Build multipart request
+                using var content = new MultipartFormDataContent();
+                var fileContent = new ByteArrayContent(bytes);
+                fileContent.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(file.ContentType);
+                content.Add(fileContent, "file", file.Name);
+
+                // POST to attachment endpoint
+                var endpoint = $"{ApiSettings.BaseUrl}/api/attachments/process";
+                Console.WriteLine($"[ChatPanel] Processing: {file.Name} -> {endpoint}");
+
+                var response = await Http.PostAsync(endpoint, content);
+                var responseBody = await response.Content.ReadAsStringAsync();
+                Console.WriteLine($"[ChatPanel] Response ({response.StatusCode}): {responseBody[..Math.Min(200, responseBody.Length)]}");
+
+                if (response.IsSuccessStatusCode)
+                {
+                    var result = await response.Content.ReadFromJsonAsync<AttachmentProcessingResult>();
+                    if (result != null)
+                    {
+                        processed.FileId = result.FileId;
+                        processed.ExtractedText = result.ExtractedText;
+                        Console.WriteLine($"[ChatPanel] Extracted {result.ExtractedText?.Length ?? 0} chars from {file.Name}");
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[ChatPanel] Error processing {file.Name}: {ex.Message}");
+            }
+
+            results.Add(processed);
+        }
+
+        return results;
+    }
+
+    private void StopStreaming()
+    {
+        if (!IsStreaming) return;
+        _streamCts?.Cancel();
+        _streamCts?.Dispose();
+        _streamCts = null;
+
+        if (!string.IsNullOrWhiteSpace(StreamingVisibleText))
+        {
+            Messages.Add(new Message("assistant", StreamingVisibleText, "Assistant")
+            {
+                IsReasoning = UseReasoningMode,
+                HiddenReasoning = StreamingHiddenReasoning
+            });
+        }
+
+        IsStreaming = false;
+        StreamingVisibleText = "";
+        StreamingHiddenReasoning = "";
+        _rolling = "";
+        IsInsideThinkBlock = false;
+        StateHasChanged();
+    }
+
+    private async Task HandleKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && !e.ShiftKey)
+            await Send();
+    }
+
+    private void ClearChat()
+    {
+        Messages.Clear();
+        InputText = "";
+        _pendingAttachments.Clear();
+        _streamCts?.Cancel();
+        _streamCts?.Dispose();
+        _streamCts = null;
+        StateHasChanged();
+    }
+
+    private void SetMode(bool reasoning) { UseReasoningMode = reasoning; StateHasChanged(); }
+
+    private void ToggleTagMenu(string msgId) { ActiveTagMenuId = ActiveTagMenuId == msgId ? null : msgId; StateHasChanged(); }
+
+    private async Task TagAs(Message msg, string? tag)
+    {
+        msg.Tag = tag;
+        ActiveTagMenuId = null;
+        if (tag != null && WorkspaceEvents.WorkspaceId != Guid.Empty)
+        {
+            var dto = new CreateArtifactDto
+            {
+                WorkspaceId = WorkspaceEvents.WorkspaceId,
+                Title = tag,
+                Summary = msg.Text.Length > 120 ? msg.Text[..120] + "..." : msg.Text,
+                Content = msg.Text,
+                Tags = new() { tag },
+                Type = Enum.TryParse<ArtifactType>(tag, true, out var t) ? t : ArtifactType.Note
+            };
+            var created = await Api.CreateArtifactAsync(WorkspaceEvents.WorkspaceId, dto);
+            await WorkspaceEvents.PublishArtifactCreated(created);
+        }
+        StateHasChanged();
+    }
+
+    private async Task CopyToClipboard(Message msg)
+    {
+        await JSRuntime.InvokeVoidAsync("navigator.clipboard.writeText", msg.Text);
+        CopiedMessageId = msg.Id;
+        StateHasChanged();
+        await Task.Delay(2000);
+        if (CopiedMessageId == msg.Id) { CopiedMessageId = null; StateHasChanged(); }
+    }
+
+    // Helpers
+    private bool IsImageFile(string ct) => ct.StartsWith("image/");
+    private bool IsDocumentFile(string ct) => ct.Contains("pdf") || ct.Contains("document") || ct.Contains("text");
+    private string TruncateFileName(string n, int max) => n.Length <= max ? n : $"{Path.GetFileNameWithoutExtension(n)[..(max - Path.GetExtension(n).Length - 3)]}...{Path.GetExtension(n)}";
+    private string FormatFileSize(long b) => b < 1024 ? $"{b} B" : b < 1024 * 1024 ? $"{b / 1024.0:F1} KB" : $"{b / (1024.0 * 1024.0):F1} MB";
+
+    private AIAgent CurrentAgent => UseReasoningMode ? _reasonAgent! : _chatAgent!;
+    private AgentThread CurrentThread => UseReasoningMode ? _reasonThread! : _chatThread!;
+    private AIAgent? _chatAgent, _reasonAgent;
+    private AgentThread? _chatThread, _reasonThread;
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _chatAgent = new AGUIChatClient(Http, ApiSettings.ChatEndpoint).CreateAIAgent();
+            _chatThread = _chatAgent.GetNewThread();
+            _reasonAgent = new AGUIChatClient(Http, ApiSettings.ReasonEndpoint).CreateAIAgent();
+            _reasonThread = _reasonAgent.GetNewThread();
+        }
+    }
+
+    public void Dispose() { WorkspaceEvents.WorkspaceChanged -= OnWorkspaceChanged; _streamCts?.Dispose(); }
+
+    public class AttachmentProcessingResult { public string? FileId { get; set; } public string? ExtractedText { get; set; } public bool Success { get; set; } public string? Error { get; set; } }
+    public class ProcessedAttachment { public string Name { get; set; } = ""; public string ContentType { get; set; } = ""; public long Size { get; set; } public string? ExtractedText { get; set; } public string? FileId { get; set; } }
+}

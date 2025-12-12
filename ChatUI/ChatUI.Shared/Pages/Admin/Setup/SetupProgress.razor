@@ -1,0 +1,238 @@
+@* SetupProgress.razor - Friendly progress while installing *@
+@using IIM.Shared.Models
+@using IIM.Shared.Interfaces
+@inject IInstallerService Installer
+@inject IAppSettingsBuilder AppSettingsBuilder
+@inject IDockerComposeBuilder DockerComposeBuilder
+@inject SecretsService SecretsService
+@inject HttpClient Http
+
+<div class="setup-progress">
+    <div class="progress-content">
+
+        <div class="progress-visual">
+            @if (!isComplete)
+            {
+                <div class="progress-spinner"></div>
+            }
+            else
+            {
+                <div class="progress-check">✓</div>
+            }
+        </div>
+
+        <h2 class="progress-title">
+            @(isComplete ? "All done!" : "Setting up your AI...")
+        </h2>
+
+        <p class="progress-subtitle">
+            @(isComplete ? "Your AI is ready to go." : "This usually takes a minute or two.")
+        </p>
+
+        <!-- Progress steps -->
+        <div class="progress-steps">
+            @foreach (var step in steps)
+            {
+                <div class="progress-step @(step.Status)">
+                    <div class="step-indicator">
+                        @if (step.Status == "done")
+                        {
+                            <span>✓</span>
+                        }
+                        else if (step.Status == "active")
+                        {
+                            <div class="step-spinner"></div>
+                        }
+                    </div>
+                    <span class="step-label">@step.Label</span>
+                </div>
+            }
+        </div>
+
+        @if (hasError)
+        {
+            <div class="progress-error">
+                <p>Something went wrong. @errorMessage</p>
+                <button class="btn-secondary" @onclick="Retry">Try again</button>
+            </div>
+        }
+
+        @if (isComplete)
+        {
+            <button class="btn-primary-large" @onclick="Complete">
+                Start chatting
+                <svg class="btn-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M5 12h14M12 5l7 7-7 7" />
+                </svg>
+            </button>
+        }
+
+    </div>
+</div>
+
+@code {
+    [Parameter] public InstallContext Install { get; set; } = default!;
+    [Parameter] public EventCallback OnComplete { get; set; }
+
+    private List<ProgressStep> steps = new()
+    {
+        new("Creating configuration", "pending"),
+        new("Starting services", "pending"),
+        new("Waiting for API", "pending"),
+        new("Creating admin account", "pending")
+    };
+
+    private bool isComplete = false;
+    private bool hasError = false;
+    private string errorMessage = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await RunInstallation();
+    }
+
+    private async Task RunInstallation()
+    {
+        hasError = false;
+
+        try
+        {
+            // Step 1: Generate config files
+            await SetStepActive(0);
+
+			Install.Secrets = SecretsService.LoadOrCreate();
+
+            SecretsService.Save(Install.Secrets);
+
+            string appsettings = AppSettingsBuilder.Build(Install);
+
+            Install.AppSettingsJson = Normalize(appsettings);
+
+            string yaml = DockerComposeBuilder.Build(Install);
+            
+			Install.DockerComposeYaml = Normalize(yaml);
+
+            await SetStepDone(0);
+
+            // Step 2: Start containers + API
+            await SetStepActive(1);
+            Installer.OnProgress += pct => InvokeAsync(StateHasChanged);
+            await Installer.RunInstallerAsync(Install);
+            await SetStepDone(1);
+
+            // Step 3: Wait for API to be ready
+            await SetStepActive(2);
+            await WaitForApiAsync();
+            await SetStepDone(2);
+
+            // Step 4: Seed admin user
+            await SetStepActive(3);
+            
+            await SeedAdminUserAsync();
+            
+            
+            await SetStepDone(3);
+
+            isComplete = true;
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            hasError = true;
+            errorMessage = ex.Message;
+            StateHasChanged();
+        }
+    }
+
+    private async Task WaitForApiAsync(int maxAttempts = 30)
+    {
+        var apiUrl = Install.ApiUrl ?? "http://localhost:5080";
+
+        for (int i = 0; i < maxAttempts; i++)
+        {
+            try
+            {
+                var response = await Http.GetAsync($"{apiUrl}/health");
+                if (response.IsSuccessStatusCode)
+                    return;
+            }
+            catch
+            {
+                // Not ready yet
+            }
+
+            await Task.Delay(1000);
+        }
+
+        throw new TimeoutException("API failed to start");
+    }
+
+    private async Task SeedAdminUserAsync()
+    {
+        var apiUrl = Install.ApiUrl ?? "http://localhost:5080";
+
+        var response = await Http.PostAsJsonAsync(
+            $"{apiUrl}/api/setup/seed",
+            new
+            {
+                Token = Install.Secrets.SetupToken,
+                AdminEmail = Install.Identity.Admin.Email,
+                AdminPassword = Install.Identity.Admin.Password
+            });
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var error = await response.Content.ReadAsStringAsync();
+            throw new Exception($"Failed to create admin account: {error}");
+        }
+    }
+
+    private async Task SetStepActive(int index)
+    {
+        steps[index].Status = "active";
+        StateHasChanged();
+        await Task.Delay(100);
+    }
+
+    private async Task SetStepDone(int index)
+    {
+        steps[index].Status = "done";
+        StateHasChanged();
+        await Task.Delay(100);
+    }
+
+    private async Task Retry()
+    {
+        foreach (var step in steps)
+            step.Status = "pending";
+
+        await RunInstallation();
+    }
+
+    private async Task Complete()
+    {
+        await OnComplete.InvokeAsync();
+    }
+
+    private class ProgressStep
+    {
+        public string Label { get; set; }
+        public string Status { get; set; }
+
+        public ProgressStep(string label, string status)
+        {
+            Label = label;
+            Status = status;
+        }
+    }
+
+    private static string Normalize(string input)
+    {
+        return input
+            .Replace('\u00A0', ' ')  // convert non-breaking space → space
+            .Replace('\u202F', ' ')  // narrow NBSP (appears sometimes)
+            .Replace('\u2007', ' ')  // figure space
+            .Replace('\u2060', ' '); // word joiner
+    }
+
+}

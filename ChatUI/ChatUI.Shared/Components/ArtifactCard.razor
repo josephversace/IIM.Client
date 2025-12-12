@@ -1,0 +1,55 @@
+﻿@using ChatUI.Shared.Utils
+@using IIM.Shared.Models
+
+<div class="artifact-card" @onclick="() => OnOpen.InvokeAsync(Artifact)">
+
+    <div class="artifact-header">
+        <span class="artifact-type @TypeCss">@Artifact.Type.ToString()</span>
+        <span class="artifact-time">@TimeAgo(Artifact.CreatedUtc)</span>
+    </div>
+
+    <div class="artifact-title">@TitleText()</div>
+    <div class="artifact-summary">@TextPreviewExtractor.Clean(@SummaryText(), 100)</div>
+
+    <div class="artifact-footer">
+        <button class="artifact-action">Open</button>
+        @if (Artifact.Type == ArtifactType.Code)
+        {
+            <button class="artifact-action">Copy</button>
+            <button class="artifact-action">Diff</button>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter] public CanvasArtifact Artifact { get; set; } = default!;
+    [Parameter] public EventCallback<CanvasArtifact> OnOpen { get; set; }
+
+
+    string TypeCss => Artifact.Type switch
+    {
+        ArtifactType.Plan => "plan",
+        ArtifactType.Code => "code",
+        ArtifactType.Research => "research",
+        _ => ""
+    };
+
+    string TitleText() => Artifact.Type == ArtifactType.File ? (Artifact.FileName ?? Artifact.Title) : Artifact.Title;
+
+    string SummaryText()
+    {
+        if (Artifact.Type != ArtifactType.File) return Artifact.Summary;
+        var cls = Artifact.Classification?.ToString() ?? "Unclassified";
+        var size = Artifact.SizeBytes.HasValue ? $"{Artifact.SizeBytes:n0} bytes" : "";
+        return $"{cls} • {Artifact.ContentType} • {size}";
+    }
+
+    static string TimeAgo(DateTime utc)
+    {
+        var ts = DateTime.UtcNow - utc;
+        if (ts.TotalMinutes < 1) return "just now";
+        if (ts.TotalHours < 1) return $"{(int)ts.TotalMinutes}m ago";
+        if (ts.TotalDays < 1) return $"{(int)ts.TotalHours}h ago";
+        return $"{(int)ts.TotalDays}d ago";
+    }
+}

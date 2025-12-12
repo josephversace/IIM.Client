@@ -1,0 +1,99 @@
+﻿@page "/admin/models/foundry"
+
+@using ChatUI.Shared.Services
+@inject IModelApiClient ModelApi
+
+<PageTitle>Foundry Catalogue</PageTitle>
+ <div class="admin-page-scroll">
+<div class="container mt-4">
+    <h2>Foundry Model Catalogue</h2>
+    <p class="text-muted">Browse, download, and manage ONNX models provided by Foundry Local.</p>
+
+    <div class="d-flex gap-3 mt-3">
+        <button class="btn btn-primary" @onclick="LoadAll">Refresh Catalogue</button>
+    </div>
+
+    @if (loading)
+    {
+        <div class="mt-4">
+            <div class="spinner-border text-primary"></div>
+            <span class="ms-2">Loading...</span>
+        </div>
+    }
+    else
+    {
+          <div class="row mt-4">
+                @foreach (var group in groupedModels)
+                {
+                    <div class="col-12 mb-4">
+                        <div class="card shadow-sm p-3">
+                            <h4>@group.Key</h4> 
+                            <div class="card-body">
+								@foreach (var model in group)
+								{
+									
+										<FoundryModelCard Model="model"
+														  CachedIds="cached"
+														  LoadedIds="loaded"
+														  OnLoad="LoadModel"
+														  OnUnload="UnloadModel" />
+									
+								}
+
+                            </div>
+                        
+                             
+                          
+                        </div>
+                    </div>
+                }
+            </div>
+
+     
+
+
+    
+    }
+</div>
+</div>
+
+@code {
+    private bool loading = true;
+
+    [PersistentState]
+    public List<FoundryModelDto> allModels { get; set; } = new();
+
+    private IEnumerable<IGrouping<string, FoundryModelDto>> groupedModels { get; set; } 
+    private List<string> cached = new();
+    private List<string> loaded = new();
+
+    protected override async Task OnInitializedAsync() => await LoadAll();
+
+    private async Task LoadAll()
+    {
+        loading = true;
+
+        allModels = await ModelApi.GetFoundryAllAsync();
+        var cachedModels = await ModelApi.GetFoundryCachedAsync();
+        var loadedModels = await ModelApi.GetFoundryLoadedAsync();
+
+        cached = cachedModels.Select(m => m.DisplayName).ToList();
+        loaded = loadedModels.Select(m => m.DisplayName).ToList();
+
+		groupedModels = allModels.GroupBy(m => m.Id);
+
+        loading = false;
+    }
+
+    private async Task LoadModel(string id)
+    {
+        await ModelApi.LoadFoundryModelAsync(id);
+        await LoadAll();
+    }
+
+    private async Task UnloadModel(string id)
+    {
+        await ModelApi.UnloadFoundryModelAsync(id);
+        await LoadAll();
+    }
+}

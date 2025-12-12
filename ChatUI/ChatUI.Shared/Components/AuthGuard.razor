@@ -1,0 +1,24 @@
+﻿@using Microsoft.AspNetCore.Components.Authorization
+@inject NavigationManager Nav
+
+<CascadingAuthenticationState>
+    <AuthorizeView>
+        <Authorized>
+            @ChildContent
+        </Authorized>
+
+        <NotAuthorized>
+            @code {
+                protected override void OnParametersSet()
+                {
+                    var returnUrl = Nav.ToBaseRelativePath(Nav.Uri);
+                    Nav.NavigateTo($"/login?return={returnUrl}", forceLoad: true);
+                }
+            }
+        </NotAuthorized>
+    </AuthorizeView>
+</CascadingAuthenticationState>
+
+@code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

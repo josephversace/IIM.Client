@@ -1,0 +1,88 @@
+﻿@using IIM.Shared.Interfaces
+@using IIM.Shared.Models
+@inherits ComponentBase
+
+<div class="level-card">
+
+    <!-- ROW 1: Name + Tags + Encryption -->
+    <div class="level-header">
+        <input class="level-name" @bind="Level.Name" placeholder="Level name..." />
+
+        @if (!IsQuarantine)
+        {
+            <div class="tag-container">
+                @foreach (var tag in Level.Tags)
+                {
+                    <span class="tag-pill">
+                        @tag
+                        <button type="button" class="tag-remove" @onclick="() => RemoveTag(tag)">×</button>
+                    </span>
+                }
+
+                <input class="tag-input"
+                       @bind="TagInput"
+                       @onkeydown="HandleAddTag"
+                       placeholder="add tag…" />
+            </div>
+        }
+
+        <label class="encrypt-toggle">
+            <input type="checkbox" @bind="Level.Encrypted" />
+            Encrypted
+        </label>
+    </div>
+
+    <!-- ROW 2: Folder paths -->
+    <div class="paths-section">
+        @foreach (var path in Level.Paths)
+        {
+            <div class="path-row">
+                <input class="path-input" value="@path" readonly />
+                <button class="btn-small" @onclick="() => RemovePath(path)">Remove</button>
+            </div>
+        }
+
+        <button class="btn-add-path" @onclick="PickPath">+ Add storage location</button>
+    </div>
+
+    <!-- ROW 3: Replication -->
+    @if (Level.Paths.Count >= 2)
+    {
+        <div class="replication-row">
+            <label>Replication Level</label>
+            <input type="number" min="1" max="@Level.Paths.Count" @bind="Level.Replication" />
+            <small>(Max = number of volumes in set)</small>
+        </div>
+    }
+</div>
+
+
+@code {
+
+    [Parameter] public SeparationLevel Level { get; set; } = default!;
+    [Parameter] public bool IsQuarantine { get; set; } = false;
+    [Inject] IFilePickerService Picker { get; set; } = default!;
+
+    string TagInput = "";
+
+    async Task PickPath()
+    {
+        var folder = await Picker.PickFolderAsync();
+        if (!string.IsNullOrWhiteSpace(folder) && !Level.Paths.Contains(folder))
+            Level.Paths.Add(folder);
+    }
+
+    void HandleAddTag(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && !string.IsNullOrWhiteSpace(TagInput))
+        {
+            if (!Level.Tags.Contains(TagInput, StringComparer.OrdinalIgnoreCase))
+                Level.Tags.Add(TagInput.Trim());
+
+            TagInput = "";
+        }
+    }
+
+    void RemoveTag(string tag) => Level.Tags.Remove(tag);
+    void RemovePath(string path) => Level.Paths.Remove(path);
+}

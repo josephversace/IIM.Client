@@ -1,0 +1,63 @@
+﻿/* ---------------------------------------------
+   GLOBAL LAYOUT VARIABLES
+   These are the ONLY source of panel widths.
+---------------------------------------------- */
+
+.app-shell {
+	/* defaults */
+	--chat-width: 420px;
+}
+
+/* ---------------------------------------------
+   BASE LAYOUT
+---------------------------------------------- */
+
+.main-content {
+	display: flex;
+	height: 100%;
+	width: 100%;
+	overflow: hidden;
+}
+
+/* ChatPanel always uses the variable */
+.chat-panel {
+	width: var(--chat-width);
+	flex-shrink: 0;
+	transition: width 0.25s ease;
+}
+
+/* Canvas flexes by default */
+.canvas-panel {
+	flex: 1;
+	transition: flex 0.25s ease, opacity 0.25s ease;
+}
+
+/* ---------------------------------------------
+   CHAT MODE — chat is primary
+---------------------------------------------- */
+.app-shell[data-view="chat"] {
+	--chat-width: 680px;
+}
+
+	.app-shell[data-view="chat"] .canvas-panel {
+		opacity: 0.25;
+		pointer-events: none;
+	}
+
+/* ---------------------------------------------
+   CANVAS MODE — canvas is primary
+---------------------------------------------- */
+.app-shell[data-view="canvas"] {
+	--chat-width: 300px;
+}
+
+	.app-shell[data-view="canvas"] .canvas-panel {
+		opacity: 1;
+	}
+
+/* ---------------------------------------------
+   SPLIT MODE — balanced default
+---------------------------------------------- */
+.app-shell[data-view="split"] {
+	--chat-width: 420px;
+}

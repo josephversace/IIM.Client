@@ -1,0 +1,439 @@
+﻿@using IIM.Shared.Dtos
+@using ChatUI.Shared.Services
+@inject IModelApiClient ModelApi
+
+<div class="model-slot-wrapper">
+    <div class="model-slot-card @(IsFlipped ? "flipped" : "")">
+        <!-- FRONT OF CARD -->
+        <div class="card-face card-front">
+            <div class="slot-header">
+                <div class="slot-icon">@GetSlotIcon()</div>
+                <div class="slot-info">
+                    <h6 class="slot-title">@Title</h6>
+                    <p class="slot-description">@Description</p>
+                </div>
+                @if (Model is not null)
+                {
+                    <button class="btn-settings" @onclick="FlipCard" title="Advanced Settings">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                            <circle cx="12" cy="5" r="2"></circle>
+                            <circle cx="12" cy="12" r="2"></circle>
+                            <circle cx="12" cy="19" r="2"></circle>
+                        </svg>
+                    </button>
+                }
+            </div>
+
+            <div class="slot-body">
+                @if (UseFoundry)
+                {
+                    <label class="field-label">Foundry Model</label>
+                    <select class="model-select" @bind="Model.FoundryModelId" @bind:after="OnFoundryChanged">
+
+
+    <option value="">-- Select a model --</option>
+
+    @foreach (var m in FoundryModels)
+    {
+        <option value="@m.FoundryModelId">@m.DisplayName</option>
+    }
+</select>
+
+
+                }
+                else
+                {
+                    <label class="field-label">Local Model</label>
+
+                    @if (IsLocalLoading)
+                    {
+                        <div class="loading-indicator">
+                            <span class="spinner"></span>
+                            <span>Loading local models...</span>
+                        </div>
+                    }
+                    else if (!string.IsNullOrEmpty(LocalError))
+                    {
+                        <div class="error-message">@LocalError</div>
+                    }
+                    else
+                    {
+                        <select class="model-select" @onchange="OnLocalSelected">
+                            <option value="">-- Select a model --</option>
+                            @foreach (var info in LocalOptions)
+                            {
+                                <option value="@info.Name" selected="@(info.Name == Model?.LocalPath)">
+                                    @info.Name
+                                </option>
+                            }
+                        </select>
+                        <p class="field-hint">Local models are managed per slot.</p>
+                    }
+                }
+
+                @if (Model is not null)
+                {
+                    <div class="selected-model">
+                        <div class="model-details">
+                            <div class="detail-row primary">
+                                <span class="model-name">@Model.DisplayName</span>
+                            </div>
+                            @if (!string.IsNullOrWhiteSpace(Model.FoundryModelId))
+                            {
+                                <div class="detail-row">
+                                    <span class="detail-label">ID:</span>
+                                    <span class="detail-value code">@Model.FoundryModelId</span>
+                                </div>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(Model.Description))
+                            {
+                                <div class="detail-row">
+                                    <span class="detail-value">@Model.Description</span>
+                                </div>
+                            }
+                            <div class="detail-row params">
+                                <span class="param">
+                                    <span class="param-label">Temp</span>
+                                    <span class="param-value">@Model.Temperature.ToString("F1")</span>
+                                </span>
+                                <span class="param">
+                                    <span class="param-label">Tokens</span>
+                                    <span class="param-value">@Model.MaxTokens</span>
+                                </span>
+                                <span class="param">
+                                    <span class="param-label">TopP</span>
+                                    <span class="param-value">@Model.TopP.ToString("F1")</span>
+                                </span>
+                            </div>
+                            @if (!string.IsNullOrWhiteSpace(Model.SystemPrompt))
+                            {
+                                <div class="detail-row">
+                                    <span class="detail-label">System:</span>
+                                    <span class="detail-value truncate">@TruncateText(Model.SystemPrompt, 50)</span>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <div class="empty-slot">
+                        <span class="empty-icon">○</span>
+                        <span class="empty-text">No model selected</span>
+                    </div>
+                }
+            </div>
+
+            <div class="slot-footer">
+                @if (Model is not null)
+                {
+                    <button class="btn-clear" @onclick="ClearSlot">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="18" y1="6" x2="6" y2="18"></line>
+                            <line x1="6" y1="6" x2="18" y2="18"></line>
+                        </svg>
+                        Clear
+                    </button>
+                    <button class="btn-configure" @onclick="FlipCard">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="12" cy="12" r="3"></circle>
+                            <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path>
+                        </svg>
+                        Configure
+                    </button>
+                }
+                else
+                {
+                    <span class="slot-disabled">Select a model above</span>
+                }
+            </div>
+        </div>
+
+        <!-- BACK OF CARD -->
+        <div class="card-face card-back">
+            <div class="slot-header">
+                <button class="btn-back" @onclick="FlipCard" title="Back to model selection">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M19 12H5M12 19l-7-7 7-7"></path>
+                    </svg>
+                </button>
+                <div class="slot-info">
+                    <h6 class="slot-title">Advanced Settings</h6>
+                    <p class="slot-description">@Model?.DisplayName</p>
+                </div>
+            </div>
+
+            <div class="slot-body settings-body">
+                <div class="settings-grid">
+                    <div class="setting-field">
+                        <label class="field-label">
+                            Temperature
+                            <span class="field-value">@(Model?.Temperature.ToString("F2") ?? "0.70")</span>
+                        </label>
+                        <input type="range"
+                               class="range-input"
+                               min="0" max="2" step="0.05"
+                               value="@(Model?.Temperature ?? 0.7)"
+                               @oninput="OnTemperatureChanged" />
+                        <div class="range-labels">
+                            <span>Precise</span>
+                            <span>Creative</span>
+                        </div>
+                    </div>
+
+                    <div class="setting-field">
+                        <label class="field-label">
+                            Max Tokens
+                            <span class="field-value">@(Model?.MaxTokens ?? 2048)</span>
+                        </label>
+                        <input type="range"
+                               class="range-input"
+                               min="256" max="8192" step="256"
+                               value="@(Model?.MaxTokens ?? 2048)"
+                               @oninput="OnMaxTokensChanged" />
+                        <div class="range-labels">
+                            <span>256</span>
+                            <span>8192</span>
+                        </div>
+                    </div>
+
+                    <div class="setting-field">
+                        <label class="field-label">
+                            Top P
+                            <span class="field-value">@(Model?.TopP.ToString("F2") ?? "0.90")</span>
+                        </label>
+                        <input type="range"
+                               class="range-input"
+                               min="0" max="1" step="0.05"
+                               value="@(Model?.TopP ?? 0.9)"
+                               @oninput="OnTopPChanged" />
+                        <div class="range-labels">
+                            <span>Focused</span>
+                            <span>Diverse</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="setting-field full-width">
+                    <label class="field-label">System Prompt</label>
+                    <textarea class="text-input"
+                              rows="2"
+                              placeholder="Custom system instructions for this model..."
+                              @bind="SystemPromptValue"
+                              @bind:event="oninput"
+                              @onblur="OnSystemPromptBlur"></textarea>
+                </div>
+
+                <div class="setting-field full-width">
+                    <label class="field-label">Custom Prompt Format</label>
+                    <textarea class="text-input"
+                              rows="2"
+                              placeholder="Optional: Override default prompt template..."
+                              @bind="CustomPromptFormatValue"
+                              @bind:event="oninput"
+                              @onblur="OnCustomPromptFormatBlur"></textarea>
+                </div>
+            </div>
+
+            <div class="slot-footer">
+                <button class="btn-done" @onclick="FlipCard">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polyline points="20 6 9 17 4 12"></polyline>
+                    </svg>
+                    Done
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+@code {
+    [Parameter] public string SlotId { get; set; } = string.Empty;
+    [Parameter] public string Title { get; set; } = string.Empty;
+    [Parameter] public string Description { get; set; } = string.Empty;
+
+    [Parameter] public bool UseFoundry { get; set; }
+    [Parameter] public List<FoundryModelDto>? FoundryModels { get; set; }
+
+    [Parameter] public string? LocalSlotName { get; set; }
+
+    [Parameter] public ModelDefinitionDto? Model { get; set; }
+    [Parameter] public EventCallback<ModelDefinitionDto?> ModelChanged { get; set; }
+
+    private bool IsFlipped;
+    private bool IsLocalLoading;
+    private string? LocalError;
+    private List<LocalModelInfoDto> LocalOptions = new();
+
+    // Local binding for textareas to avoid constant re-renders
+    private string SystemPromptValue { get; set; } = "";
+    private string CustomPromptFormatValue { get; set; } = "";
+
+    private string GetSlotIcon() => SlotId switch
+    {
+        "chat" => "💬",
+        "reasoning" => "🧠",
+        "coding" => "💻",
+        "embedding" => "🔢",
+        "vision" => "👁️",
+        "multimodal" => "🎨",
+        _ => "🤖"
+    };
+
+    private string TruncateText(string text, int maxLength)
+    {
+        if (string.IsNullOrEmpty(text)) return "";
+        return text.Length <= maxLength ? text : text.Substring(0, maxLength) + "...";
+    }
+
+    private void FlipCard()
+    {
+        if (IsFlipped)
+        {
+            // Flipping back - save any pending changes
+            if (Model is not null)
+            {
+                Model.SystemPrompt = string.IsNullOrWhiteSpace(SystemPromptValue) ? null : SystemPromptValue;
+                Model.CustomPromptFormat = string.IsNullOrWhiteSpace(CustomPromptFormatValue) ? null : CustomPromptFormatValue;
+            }
+        }
+        else
+        {
+            // Flipping to settings - load current values
+            SystemPromptValue = Model?.SystemPrompt ?? "";
+            CustomPromptFormatValue = Model?.CustomPromptFormat ?? "";
+        }
+        IsFlipped = !IsFlipped;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!UseFoundry && !string.IsNullOrWhiteSpace(LocalSlotName))
+        {
+            IsLocalLoading = true;
+            LocalError = null;
+
+            try
+            {
+                LocalOptions = await ModelApi.GetLocalModelsAsync(LocalSlotName);
+            }
+            catch (Exception ex)
+            {
+                LocalError = $"Failed to load local models: {ex.Message}";
+            }
+            finally
+            {
+                IsLocalLoading = false;
+            }
+        }
+
+        // Initialize textarea values
+        SystemPromptValue = Model?.SystemPrompt ?? "";
+        CustomPromptFormatValue = Model?.CustomPromptFormat ?? "";
+    }
+
+    protected override void OnParametersSet()
+    {
+        // Update textarea values when Model changes externally
+        if (!IsFlipped)
+        {
+            SystemPromptValue = Model?.SystemPrompt ?? "";
+            CustomPromptFormatValue = Model?.CustomPromptFormat ?? "";
+        }
+    }
+
+    private async Task OnFoundryChanged()
+    {
+        var selected = FoundryModels?.FirstOrDefault(m => m.FoundryModelId == Model.FoundryModelId);
+        if (selected is null)
+            return;
+
+		Title = selected.DisplayName;
+		Description = selected.FoundryModelId;
+
+        Model.DisplayName = selected.DisplayName;
+        Model.FoundryModelId = selected.FoundryModelId;
+
+        Model.LocalPath = null;
+    
+
+        // etc — mutate instead of replace
+
+        StateHasChanged();
+    }
+
+
+    private async Task OnLocalSelected(ChangeEventArgs e)
+    {
+        var name = e.Value?.ToString() ?? string.Empty;
+
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            await ModelChanged.InvokeAsync(null);
+            return;
+        }
+
+        var selected = LocalOptions.FirstOrDefault(l => l.Name == name);
+
+        var model = new ModelDefinitionDto
+        {
+            Id = $"{SlotId}-local-{name}",
+            DisplayName = selected?.Name,
+            Description = selected?.Description,
+            LocalPath = name,
+            FoundryModelId = null,
+            Temperature = Model?.Temperature ?? 0.7,
+            MaxTokens = Model?.MaxTokens ?? 2048,
+            TopP = Model?.TopP ?? 0.9,
+            SystemPrompt = Model?.SystemPrompt,
+            CustomPromptFormat = Model?.CustomPromptFormat
+        };
+
+        await ModelChanged.InvokeAsync(model);
+    }
+
+    private async Task OnTemperatureChanged(ChangeEventArgs e)
+    {
+        if (Model is null || !double.TryParse(e.Value?.ToString(), out var value)) return;
+        Model.Temperature = value;
+        await ModelChanged.InvokeAsync(Model);
+    }
+
+    private async Task OnMaxTokensChanged(ChangeEventArgs e)
+    {
+        if (Model is null || !int.TryParse(e.Value?.ToString(), out var value)) return;
+        Model.MaxTokens = value;
+        await ModelChanged.InvokeAsync(Model);
+    }
+
+    private async Task OnTopPChanged(ChangeEventArgs e)
+    {
+        if (Model is null || !double.TryParse(e.Value?.ToString(), out var value)) return;
+        Model.TopP = value;
+        await ModelChanged.InvokeAsync(Model);
+    }
+
+    private async Task OnSystemPromptBlur()
+    {
+        if (Model is null) return;
+        Model.SystemPrompt = string.IsNullOrWhiteSpace(SystemPromptValue) ? null : SystemPromptValue;
+        await ModelChanged.InvokeAsync(Model);
+    }
+
+    private async Task OnCustomPromptFormatBlur()
+    {
+        if (Model is null) return;
+        Model.CustomPromptFormat = string.IsNullOrWhiteSpace(CustomPromptFormatValue) ? null : CustomPromptFormatValue;
+        await ModelChanged.InvokeAsync(Model);
+    }
+
+    private async Task ClearSlot()
+    {
+        IsFlipped = false;
+        SystemPromptValue = "";
+        CustomPromptFormatValue = "";
+        await ModelChanged.InvokeAsync(null);
+    }
+}

@@ -1,0 +1,127 @@
+﻿@using IIM.Shared.Models
+
+<div class="panel sso-panel">
+
+    <h3>Single Sign-On</h3>
+    <p class="panel-subtext">
+        Optional. Add an identity provider now or configure later in the admin console.
+    </p>
+
+    <!-- Provider selection tiles -->
+    <div class="sso-provider-grid">
+        @foreach (var provider in Providers)
+        {
+            <div class="sso-card @(Sso.Provider == provider.Id ? "selected" : "")"
+                 @onclick="() => SelectProvider(provider.Id)">
+                <div class="sso-card-title">@provider.Name</div>
+                <div class="sso-card-desc">@provider.Desc</div>
+            </div>
+        }
+    </div>
+
+    @if (Sso.Provider != "None")
+    {
+        <div class="sso-settings">
+
+            <h4>@Providers.First(p => p.Id == Sso.Provider).Name Settings</h4>
+            <p class="panel-subtext small">
+                Only the minimum required fields. You can configure full SSO later.
+            </p>
+
+            @foreach (var entry in Sso.Settings.ToList())
+            {
+                <div class="setting-row">
+                    <InputText class="input setting-key"
+                               @bind-value="keys[entry.Key]" />
+                    <InputText class="input setting-value"
+                               @bind-value="Sso.Settings[entry.Key]" />
+                    <button type="button"
+                            class="chip-remove"
+                            @onclick="() => RemoveSetting(entry.Key)">
+                        ×
+                    </button>
+                </div>
+            }
+
+            <div class="add-setting-row">
+                <InputText class="input"
+                           @bind-value="newSettingKey"
+                           placeholder="Setting key (authority, clientId…)" />
+
+                <InputText class="input"
+                           @bind-value="newSettingValue"
+                           placeholder="Value" />
+
+                <button class="btn-add" @onclick="AddSetting">
+                    Add
+                </button>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public SsoConfig Sso { get; set; } = new();
+    [Parameter] public EventCallback<SsoConfig> OnSsoChanged { get; set; }
+
+    private string newSettingKey = "";
+    private string newSettingValue = "";
+    private Dictionary<string, string> keys = new();
+
+    private record ProviderItem(string Id, string Name, string Desc);
+
+    private List<ProviderItem> Providers = new()
+    {
+        new("None", "No SSO", "Use built-in local accounts"),
+        new("AzureAD", "Azure AD", "Microsoft Entra ID"),
+        new("Okta", "Okta", "Enterprise identity provider"),
+        new("Keycloak", "Keycloak", "Self-hosted identity solution"),
+        new("OIDC", "Generic OIDC", "OpenID Connect provider"),
+        new("SAML2", "SAML 2.0", "Legacy enterprise SSO")
+    };
+
+    protected override void OnParametersSet()
+    {
+        keys = Sso.Settings?.ToDictionary(kvp => kvp.Key, kvp => kvp.Key)
+               ?? new();
+    }
+
+    async Task SelectProvider(string provider)
+    {
+        Sso.Provider = provider;
+
+        if (provider == "None")
+        {
+            Sso.Settings.Clear();
+            keys.Clear();
+        }
+
+        await OnSsoChanged.InvokeAsync(Sso);
+    }
+
+    async Task AddSetting()
+    {
+        var key = newSettingKey?.Trim();
+        if (string.IsNullOrWhiteSpace(key))
+            return;
+
+        if (!Sso.Settings.ContainsKey(key))
+        {
+            Sso.Settings[key] = newSettingValue ?? "";
+            keys[key] = key;
+        }
+
+        newSettingKey = "";
+        newSettingValue = "";
+
+        await OnSsoChanged.InvokeAsync(Sso);
+    }
+
+    async Task RemoveSetting(string key)
+    {
+        if (Sso.Settings.ContainsKey(key))
+            Sso.Settings.Remove(key);
+
+        await OnSsoChanged.InvokeAsync(Sso);
+    }
+}

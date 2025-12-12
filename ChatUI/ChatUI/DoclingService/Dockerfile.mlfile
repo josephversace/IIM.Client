@@ -1,0 +1,26 @@
+# =============================
+# ML BASE IMAGE  (Build Once)
+# =============================
+FROM python:3.11-slim
+
+ENV PYTHONUNBUFFERED=1
+WORKDIR /app
+
+# ----------------------------------------
+# System Dependencies Required by Docling
+# ----------------------------------------
+RUN apt-get update -qq && \
+    apt-get install -y -qq \
+        poppler-utils \
+        ghostscript \
+        libgl1 \
+        libglib2.0-0 \
+        tesseract-ocr \
+        && rm -rf /var/lib/apt/lists/*
+
+# ----------------------------------------
+# Install Python ML Dependencies
+# ----------------------------------------
+COPY requirements-ml.txt .
+RUN pip install --no-cache-dir --upgrade pip && \
+    pip install --no-cache-dir -r requirements-ml.txt

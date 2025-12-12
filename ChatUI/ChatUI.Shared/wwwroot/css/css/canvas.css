@@ -1,0 +1,8 @@
+﻿.canvas-panel {
+	background: var(--bg-primary);
+	border-left: 1px solid var(--border-subtle);
+}
+
+.canvas-body {
+	overflow-y: auto;
+}

@@ -1,0 +1,36 @@
+﻿.chat-input-area {
+	padding: 16px 20px;
+	border-top: 1px solid var(--border-subtle);
+	background: var(--bg-secondary);
+}
+
+.chat-input-wrapper {
+	display: flex;
+	gap: 10px;
+	background: var(--bg-tertiary);
+	border: 1px solid var(--border-subtle);
+	border-radius: var(--radius-md);
+	padding: 12px 14px;
+}
+
+	.chat-input-wrapper:focus-within {
+		border-color: var(--accent);
+	}
+
+.chat-input {
+	flex: 1;
+	color: var(--text-primary);
+	background: transparent;
+}
+
+	.chat-input::placeholder {
+		color: var(--text-muted);
+	}
+
+.send-btn {
+	background: var(--accent);
+}
+
+	.send-btn:hover {
+		background: #4f46e5;
+	}

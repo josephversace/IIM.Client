@@ -1,0 +1,14 @@
+﻿@* Components/MarkdownRenderer.razor *@
+
+@using Markdig
+@((MarkupString)RenderedHtml)
+
+@code {
+    [Parameter] public string Content { get; set; } = "";
+
+    private string RenderedHtml => Markdown.ToHtml(Content ?? "", Pipeline);
+
+    private static MarkdownPipeline Pipeline = new MarkdownPipelineBuilder()
+        .UseAdvancedExtensions()
+        .Build();
+}

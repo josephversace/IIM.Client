@@ -1,0 +1,105 @@
+﻿@using IIM.Shared.Dtos
+@using ChatUI.Shared.Pages.Admin.Templates
+@inject IModelApiClient ModelApi
+
+<div class="template-selector">
+
+    <div class="header-row">
+        <h2>Model Configuration</h2>
+
+        @if (ActiveTemplate != null)
+        {
+            <div class="active-template">
+                <span class="label">Active template</span>
+                <span class="name">@ActiveTemplate.Name</span>
+            </div>
+        }
+    </div>
+
+    <p class="subtitle">
+        Choose a template (micro / mini / small) or customize your own.
+        Applying a template saves it as default and loads the Foundry models.
+    </p>
+
+    <!-- TEMPLATE GRID -->
+    <div class="template-grid">
+        @foreach (var template in Templates)
+        {
+            <div class="template-card @(template.Id == ActiveTemplate?.Id ? "active" : "")">
+
+                <div class="template-header">
+                    <div class="template-title">@template.Name</div>
+                    @if (template.Id == ActiveTemplate?.Id)
+                    {
+                        <span class="active-badge">Active</span>
+                    }
+                </div>
+
+                <p class="template-description">@template.Description</p>
+
+                <div class="template-slots">
+                    <div><strong>Chat:</strong> @SafeName(template.Models?.Chat?.DisplayName)</div>
+                    <div><strong>Reasoning:</strong> @SafeName(template.Models?.Reasoning?.DisplayName)</div>
+                    <div><strong>Coding:</strong> @SafeName(template.Models?.Coding?.DisplayName)</div>
+                    <div><strong>Embedding:</strong> @SafeName(template.Models?.Embedding?.DisplayName)</div>
+                    <div><strong>Vision:</strong> @SafeName(template.Models?.Vision?.DisplayName)</div>
+                    <div><strong>Audio:</strong> @SafeName(template.Models?.Audio?.DisplayName)</div>
+
+                </div>
+
+                <div class="template-actions">
+                    <button class="btn-outline" @onclick="() => EditTemplate(template)">Customize</button>
+                    <button class="btn-accent" @onclick="() => ApplyTemplate(template)">Apply</button>
+                </div>
+            </div>
+        }
+    </div>
+
+    <!-- INLINE EDITOR -->
+    @if (EditingTemplate != null)
+    {
+        <div class="editor-panel" style="min-height:500px">
+            <div class="editor-header">
+                <h3>Editing Template: @EditingTemplate.Name</h3>
+                <button class="close-btn" @onclick="CloseEditor">✕</button>
+            </div>
+            <CustomTemplateEditor Template="@EditingTemplate" ></CustomTemplateEditor>
+          
+        </div>
+    }
+
+</div>
+
+@code {
+    private List<ModelTemplateDto> Templates = new();
+    private ModelTemplateDto? ActiveTemplate;
+    private ModelTemplateDto? EditingTemplate;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Templates = await ModelApi.GetSystemTemplatesAsync();
+        ActiveTemplate = await ModelApi.GetActiveTemplateAsync();
+    }
+
+    private void EditTemplate(ModelTemplateDto template)
+    {
+        EditingTemplate = template;
+    }
+
+    private void CloseEditor()
+    {
+        EditingTemplate = null;
+    }
+
+    private async Task ApplyTemplate(ModelTemplateDto template)
+    {
+        await ModelApi.ApplyTemplateAsync(template);
+        ActiveTemplate = template;
+    }
+
+    private string SafeName(string? name)
+    {
+        return string.IsNullOrWhiteSpace(name) ? "—" : name;
+    }
+
+}

@@ -1,0 +1,222 @@
+@page "/admin/setup/start"
+@using IIM.Shared.Models
+@using IIM.Shared.Interfaces
+@inject ISystemCheckService SystemCheckService
+@inject IFoundryModelPreloader FoundryModelPreloader
+
+<div class="setup-root">
+    @switch (currentStep)
+    {
+        case SetupStep.Checking:
+            <!-- Silent system check - no UI, just loading -->
+            <div class="setup-loading">
+                <div class="loading-spinner"></div>
+                <p>Preparing...</p>
+            </div>
+            break;
+
+        case SetupStep.Prerequisites:
+            <!-- Only shown if there are blockers -->
+            <PrerequisiteInstaller 
+                SystemCheck="@Install.SystemCheck"
+                OnAllResolved="OnPrerequisitesResolved" />
+            break;
+
+        case SetupStep.Welcome:
+            <SetupWelcome OnContinue="GoToSize" />
+            break;
+
+        case SetupStep.Size:
+            <SizeSelector 
+                SystemCheck="@Install.SystemCheck"
+                OnSizeSelected="OnSizeSelected" />
+            break;
+
+        case SetupStep.Account:
+            <AccountSetup OnAccountCreated="OnAccountCreated" />
+            break;
+
+        case SetupStep.Installing:
+            <SetupProgress 
+                Install="@Install"
+                OnComplete="GoToComplete" />
+            break;
+
+        case SetupStep.Complete:
+            <SetupComplete />
+            break;
+    }
+</div>
+
+@code {
+    private SetupStep currentStep = SetupStep.Checking;
+    public InstallContext Install { get; set; } = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Run system check silently
+        Install.SystemCheck = await SystemCheckService.RunAsync();
+
+        // Decide where to go based on results
+        if (HasBlockers())
+        {
+            GoTo(SetupStep.Prerequisites);
+        }
+        else
+        {
+            GoTo(SetupStep.Welcome);
+        }
+    }
+
+    private bool HasBlockers()
+    {
+        var r = Install.SystemCheck;
+
+        // ==========================================================
+        // WINDOWS BLOCKERS
+        // ==========================================================
+        if (OperatingSystem.IsWindows())
+        {
+            // 1. Must have WSL 2
+            if (r.HasWsl2 != true)
+                return true;
+
+            // 2. Must have Ubuntu installed as a WSL distro
+            if (r.UbuntuInstalled != true)
+                return true;
+
+            // 3. Must have Ubuntu fully initialized (UNIX user created)
+            if (r.UbuntuInitialized != true)
+                return true;
+
+            // 4. Must have systemd enabled for Docker
+            if (r.SystemdEnabledInWsl != true)
+                return true;
+
+            // 5. Docker engine must be installed inside WSL
+            if (r.DockerEngineInsideWsl != true)
+                return true;
+
+            // 6. Must be able to access Docker without sudo
+            if (r.DockerPermissionOk != true)
+                return true;
+        }
+
+        // ==========================================================
+        // MAC BLOCKERS
+        // ==========================================================
+        if (OperatingSystem.IsMacOS())
+        {
+            // Must have Homebrew
+            if (r.HasPackageManager != true)
+                return true;
+
+            // Must have Colima installed (because CAILE uses the Colima Docker backend)
+            if (r.ColimaInstalled != true)
+                return true;
+
+            // Docker client must exist
+            if (r.HasDocker != true)
+                return true;
+        }
+
+        // ==========================================================
+        // BOTH PLATFORMS REQUIRE FOUNDRY
+        // ==========================================================
+        if (r.HasFoundry != true)
+            return true;
+
+        // ==========================================================
+        // ALL GOOD — NO BLOCKERS
+        // ==========================================================
+        return false;
+    }
+
+
+    private void GoTo(SetupStep step)
+    {
+        currentStep = step;
+        StateHasChanged();
+    }
+
+    // Named methods for EventCallbacks (avoids lambda issues in Razor)
+    private void GoToSize() => GoTo(SetupStep.Size);
+    private void GoToComplete() => GoTo(SetupStep.Complete);
+
+    private void OnPrerequisitesResolved()
+    {
+        GoTo(SetupStep.Welcome);
+    }
+
+    private void OnSizeSelected(SizeSelector.SizeSelection selection)
+    {
+        // Map size to both foundry tier AND database config (aggressive defaults!)
+        Install.FoundryTierId = selection.TierId;
+
+        FoundryModelPreloader.PreloadModels(Install.FoundryTierId);
+
+        // Auto-configure storage with encryption (aggressive default!)
+    var userRoot = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+
+        var basePath = Path.Combine(userRoot, ".iim", "storage");
+
+        Install.Database = new DatabaseConfig("postgres", @"");
+
+Install.Storage = new StorageConfig
+{
+    Levels = new()
+    {
+        new SeparationLevel
+        {
+            Name = "Quarantine",
+            Encrypted = true,
+            Replication = 1,
+            IsDefault = true,
+            Paths = new() { Path.Combine(basePath, "quarantine") },
+            Tags = new() { "raw", "evidence" }
+        },
+
+        new SeparationLevel
+        {
+            Name = "Derived",
+            Encrypted = false,         // can be enabled if required
+            Replication = 2,
+            IsDefault = false,
+            Paths = new() { Path.Combine(basePath, "derived") },
+            Tags = new() { "ingestion", "graph", "docling" }
+        }
+    }
+};
+
+        
+        GoTo(SetupStep.Account);
+    }
+
+    private void OnAccountCreated(AdminAccountModel account)
+    {
+        Install.Identity = new IdentitySetupModel
+        {
+            Admin = account,
+            Roles = new()
+            {
+                new() { Name = "SystemAdmin", IsSystem = true },
+                new() { Name = "Viewer", IsSystem = true },
+                new() { Name = "Investigator", IsSystem = false },
+                new() { Name = "Analyst", IsSystem = false }
+            }
+        };
+        
+        GoTo(SetupStep.Installing);
+    }
+
+    public enum SetupStep
+    {
+        Checking,
+        Prerequisites,
+        Welcome,
+        Size,
+        Account,
+        Installing,
+        Complete
+    }
+}

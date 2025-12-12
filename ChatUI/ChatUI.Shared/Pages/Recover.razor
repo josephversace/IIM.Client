@@ -1,0 +1,38 @@
+﻿@page "/recover"
+@using ChatUI.Shared.Services
+@inject AuthClient Auth
+
+
+<div class="auth-container">
+    <div class="auth-card">
+        <h2>Account Recovery</h2>
+
+        <div class="input-group">
+            <input @bind="Email"
+                   placeholder="Email"
+                   type="email"
+                   autocomplete="username" />
+        </div>
+
+        <button @onclick="SendReset" class="login-btn">Send Reset Link</button>
+
+        @if (!string.IsNullOrWhiteSpace(Message))
+        {
+            <p class="note">@Message</p>
+        }
+    </div>
+</div>
+
+@code {
+    string Email = string.Empty;
+    string? Message;
+
+    async Task SendReset()
+    {
+        var ok = await Auth.SendPasswordResetAsync(Email);
+
+        Message = ok
+            ? "If the account exists, a reset link or token has been sent."
+            : "Unable to send reset request.";
+    }
+}

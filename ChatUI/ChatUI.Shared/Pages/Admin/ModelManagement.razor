@@ -1,0 +1,37 @@
+﻿@page "/admin/models"
+
+@using ChatUI.Shared.Components
+
+<PageTitle>Model Management</PageTitle>
+<div class="admin-page-scroll">
+<div class="container mt-4">
+    <h1 class="mb-4">Model Management</h1>
+
+    <!-- Bootstrap tabs -->
+    <ul class="nav nav-tabs mb-4">
+        <li class="nav-item">
+            <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#templates">
+                Templates
+            </button>
+        </li>
+    </ul>
+
+    <!-- Tab Content -->
+    <div class="tab-content">
+
+        <!-- Templates Tab -->
+        <div class="tab-pane fade show active" id="templates">
+            @* ModelManagement.razor (or whatever your admin page is) *@
+
+        
+                <TemplateSelector />
+                @* or FoundryCatalogue, editor, etc *@
+            </div>
+
+        
+        </div>
+
+      
+
+    </div>
+</div>

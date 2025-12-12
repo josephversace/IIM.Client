@@ -1,0 +1,77 @@
+@* SetupComplete.razor - Celebration and launch screen *@
+@inject NavigationManager Nav
+
+<div class="setup-complete">
+    <div class="complete-content">
+        
+        <div class="success-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <path d="M5 13l4 4L19 7"/>
+            </svg>
+        </div>
+        
+        <h1 class="complete-title">You're all set.</h1>
+        <p class="complete-subtitle">
+            Your private AI is running locally. Your data never leaves this machine.
+        </p>
+        
+        <!-- Feature highlights -->
+        <div class="feature-grid">
+            <div class="feature-card">
+                <span class="feature-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                    </svg>
+                </span>
+                <span class="feature-title">Chat</span>
+                <span class="feature-desc">Natural conversation with your AI</span>
+            </div>
+            
+            <div class="feature-card">
+                <span class="feature-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+                    </svg>
+                </span>
+                <span class="feature-title">Your Data</span>
+                <span class="feature-desc">Securely stored and searchable</span>
+            </div>
+            
+            <div class="feature-card">
+                <span class="feature-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+                        <circle cx="12" cy="12" r="4"/>
+                    </svg>
+                </span>
+                <span class="feature-title">Plugins</span>
+                <span class="feature-desc">Connect MCP servers anytime</span>
+            </div>
+        </div>
+        
+        <!-- Actions -->
+        <button class="btn-primary-large" @onclick="Launch">
+            Start chatting
+            <svg class="btn-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M5 12h14M12 5l7 7-7 7"/>
+            </svg>
+        </button>
+        
+        <button class="btn-text" @onclick="OpenSettings">
+            Explore settings first
+        </button>
+        
+    </div>
+</div>
+
+@code {
+    private void Launch()
+    {
+        Nav.NavigateTo("/");
+    }
+    
+    private void OpenSettings()
+    {
+        Nav.NavigateTo("/admin/settings");
+    }
+}

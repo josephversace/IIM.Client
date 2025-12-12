@@ -1,0 +1,48 @@
+﻿@page "/mfa/recovery"
+@using ChatUI.Shared.Services
+@inject AuthClient Auth
+@inject TokenAuthenticationStateProvider AuthState
+@inject NavigationManager Nav
+
+
+<div class="auth-container">
+    <div class="auth-card">
+        <h2>MFA Recovery</h2>
+
+        <div class="input-group">
+            <input @bind="UserId" placeholder="User Id" />
+        </div>
+
+        <div class="input-group">
+            <input @bind="RecoveryCode" placeholder="Recovery Code" />
+        </div>
+
+        <button @onclick="DoRecoveryLogin" class="login-btn">Verify</button>
+
+        @if (!string.IsNullOrWhiteSpace(Error))
+        {
+            <p class="error">@Error</p>
+        }
+    </div>
+</div>
+
+@code {
+    string UserId = string.Empty;
+    string RecoveryCode = string.Empty;
+    string? Error;
+
+    async Task DoRecoveryLogin()
+    {
+        Error = null;
+
+        var result = await Auth.MfaRecoveryLogin(UserId, RecoveryCode, AuthState);
+
+        if (!string.IsNullOrWhiteSpace(result?.Token))
+        {
+            Nav.NavigateTo("/dashboard", forceLoad: true);
+            return;
+        }
+
+        Error = "Invalid recovery code.";
+    }
+}

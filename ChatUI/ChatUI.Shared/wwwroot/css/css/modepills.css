@@ -1,0 +1,15 @@
+﻿.mode-pill {
+	color: var(--text-muted);
+	border: 1px solid var(--border-subtle);
+}
+
+	.mode-pill.active {
+		background: var(--bg-tertiary);
+		color: var(--text-primary);
+		border-color: var(--border-medium);
+	}
+
+	.mode-pill.reasoning.active {
+		background: rgba(139, 92, 246, 0.25);
+		color: #c4b5fd;
+	}

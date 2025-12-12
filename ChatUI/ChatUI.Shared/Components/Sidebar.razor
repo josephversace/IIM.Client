@@ -1,0 +1,249 @@
+﻿
+@using ChatUI.Shared.States
+@using ChatUI.Shared.Services
+@using IIM.Shared.Models
+
+
+@inject WorkspaceEventBus WorkspaceEvents
+@inject ApiClient Api
+@inject NavigationManager Nav
+
+<aside class="sidebar">
+
+    <!-- Workspace header + New button -->
+    <div class="sidebar-section workspace-section">
+        <div class="workspace-header-row">
+            <button class="workspace-new-btn" @onclick="NewWorkspaceAsync">
+                <span class="icon">＋</span>
+                <span>New</span>
+            </button>
+        </div>
+
+        <!-- Search box -->
+@*         <div class="workspace-search">
+            <input class="workspace-search-input"
+                   type="text"
+                   placeholder="Search workspaces..."
+                   @bind="SearchTerm"
+                   @bind:event="oninput" />
+        </div> *@
+
+        <!-- Workspace list -->
+        <div class="workspace-list">
+            @if (IsLoading)
+            {
+                <div class="workspace-empty">Loading workspaces…</div>
+            }
+            else if (FilteredWorkspaces.Count == 0)
+            {
+                <div class="workspace-empty">
+                    @(string.IsNullOrWhiteSpace(SearchTerm)
+                                    ? "No workspaces yet. Create one to get started."
+                                    : "No workspaces match your search.")
+                </div>
+            }
+            else
+            {
+                @foreach (var ws in FilteredWorkspaces)
+                {
+                    var isActive = ws.Id == WorkspaceEvents.WorkspaceId;
+
+                    <button class="workspace-item @(isActive ? "active" : "")"
+                            @onclick="() => OpenWorkspace(ws)">
+                        <div class="workspace-item-main">
+                            <div class="workspace-item-name">
+                                @(!string.IsNullOrWhiteSpace(ws.Name) ? ws.Name : "Untitled workspace")
+                            </div>
+                            @if (!string.IsNullOrWhiteSpace(ws.Description))
+                            {
+                                <div class="workspace-item-desc">
+                                    @ws.Description
+                                </div>
+                            }
+                        </div>
+                        <div class="workspace-item-meta">
+                            @* You can adjust this to whatever date field you have *@
+                            @if (ws.UpdatedAt != default)
+                            {
+                                <span>@ws.UpdatedAt.ToLocalTime().ToString("MMM d")</span>
+                            }
+                        </div>
+                    </button>
+                }
+            }
+        </div>
+    </div>
+@* 
+    <!-- Memory section (unchanged) -->
+    <div class="sidebar-section">
+        <div class="sidebar-header">Memory</div>
+
+        @foreach (var m in MemoryItems)
+        {
+            <div class="memory-item">
+             
+                <div class="memory-content">
+                    <div class="memory-label">@m.Label</div>
+                    <div class="memory-meta">@m.Meta</div>
+                </div>
+            </div>
+        }
+    </div>
+
+    <!-- Agents section (unchanged) -->
+    <div class="sidebar-section">
+        <div class="sidebar-header">Agents</div>
+
+        @foreach (var a in Agents)
+        {
+            <div class="agent-item">
+           
+                <div class="memory-content">
+                    <div class="memory-label">@a.Name</div>
+                    <div class="memory-meta">@a.Note</div>
+                </div>
+            </div>
+        }
+    </div> *@
+</aside>
+
+@code {
+    [Parameter] public List<MemoryItem> MemoryItems { get; set; } = new();
+    [Parameter] public List<AgentItem> Agents { get; set; } = new();
+
+    private List<IIM.Shared.Models.Workspace> AllWorkspaces { get; set; } = new();
+    private List<IIM.Shared.Models.Workspace> FilteredWorkspaces { get; set; } = new();
+    private string SearchTerm { get; set; } = string.Empty;
+    private bool IsLoading { get; set; } = true;
+    private CancellationTokenSource? _searchCts;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadWorkspacesAsync();
+    }
+
+    private async Task LoadWorkspacesAsync()
+    {
+        try
+        {
+            IsLoading = true;
+            StateHasChanged();
+
+            var list = await Api.GetRecentWorkspacesAsync(5, CancellationToken.None) ?? new();
+            // You can sort however you want here
+            AllWorkspaces = list
+                .OrderByDescending(w => w.UpdatedAt) // or LastOpenedUtc if you have it
+                .ToList();
+
+            ApplyFilter();
+        }
+        finally
+        {
+            IsLoading = false;
+            StateHasChanged();
+        }
+    }
+
+    private void ApplyFilter()
+    {
+        if (string.IsNullOrWhiteSpace(SearchTerm))
+        {
+            FilteredWorkspaces = AllWorkspaces;
+        }
+        else
+        {
+            // Filter locally over the search results we have
+            var term = SearchTerm.Trim();
+            FilteredWorkspaces = AllWorkspaces
+                .Where(w =>
+                    (!string.IsNullOrWhiteSpace(w.Name) &&
+                     w.Name.Contains(term, StringComparison.OrdinalIgnoreCase)) ||
+                    (!string.IsNullOrWhiteSpace(w.Description) &&
+                     w.Description.Contains(term, StringComparison.OrdinalIgnoreCase)))
+                .ToList();
+        }
+    }
+
+    private async Task OnSearchChangedAsync()
+    {
+        _searchCts?.Cancel();
+        _searchCts?.Dispose();
+        _searchCts = new CancellationTokenSource();
+
+        var ct = _searchCts.Token;
+        var term = SearchTerm?.Trim() ?? string.Empty;
+
+        if (string.IsNullOrWhiteSpace(term))
+        {
+            // Reset to all workspaces
+            ApplyFilter();
+            StateHasChanged();
+            return;
+        }
+
+        // Optional: only hit the server for 2+ chars
+        if (term.Length < 2)
+        {
+            ApplyFilter();
+            StateHasChanged();
+            return;
+        }
+
+        try
+        {
+            var results = await Api.SearchWorkspaceAsync(term, ct);
+            if (!ct.IsCancellationRequested)
+            {
+                // Use server search results as filtered list
+                FilteredWorkspaces = results ?? new();
+                StateHasChanged();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // ignore
+        }
+        catch
+        {
+            // On error, fall back to local filtering
+            ApplyFilter();
+            StateHasChanged();
+        }
+    }
+
+    // Called by @bind on SearchTerm
+    private string _searchBacking
+    {
+        get => SearchTerm;
+        set
+        {
+            SearchTerm = value;
+            _ = OnSearchChangedAsync();
+        }
+    }
+
+    private void NewWorkspaceAsync()
+    {
+        // Reset workspace to null so CanvasPanel shows Create
+        WorkspaceEvents.ClearWorkspace();
+
+        // Navigation optional but harmless
+        Nav.NavigateTo("/workspace", forceLoad: false);
+    }
+
+    private async Task OpenWorkspace(IIM.Shared.Models.Workspace ws)
+    {
+        // Update local event bus immediately for reactive UI
+        WorkspaceEvents.SetWorkspace(ws);
+        await WorkspaceEvents.PublishWorkspaceOpened(ws);
+
+        // Navigate so the URL reflects the selection
+        Nav.NavigateTo($"/workspace/{ws.Id}");
+    }
+
+    public void Dispose()
+    {
+        _searchCts?.Cancel();
+        _searchCts?.Dispose();
+    }
+}

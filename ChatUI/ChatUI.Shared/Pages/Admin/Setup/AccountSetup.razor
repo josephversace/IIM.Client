@@ -1,0 +1,138 @@
+@* AccountSetup.razor - Clean, simple account creation *@
+@using IIM.Shared.Models
+
+<div class="setup-account">
+    <div class="account-content">
+        <h2 class="account-title">Create your account.</h2>
+        <p class="account-subtitle">This secures your private AI. Only you can access it.</p>
+        
+        <div class="account-form">
+            <div class="form-group">
+                <label class="form-label">Email</label>
+                <input type="email" 
+                       class="form-input @(emailError != null ? "error" : "")"
+                       placeholder="you@example.com"
+                       @bind="email"
+                       @bind:event="oninput" />
+                @if (emailError != null)
+                {
+                    <span class="form-error">@emailError</span>
+                }
+            </div>
+            
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">Password</label>
+                    <input type="password"
+                           class="form-input @(passwordError != null ? "error" : "")"
+                           placeholder="********"
+                           @bind="password"
+                           @bind:event="oninput" />
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label">Confirm password</label>
+                    <input type="password"
+                           class="form-input @(confirmError != null ? "error" : "")"
+                           placeholder="********"
+                           @bind="confirmPassword"
+                           @bind:event="oninput" />
+                </div>
+            </div>
+            
+            @if (passwordError != null)
+            {
+                <span class="form-error">@passwordError</span>
+            }
+            @if (confirmError != null)
+            {
+                <span class="form-error">@confirmError</span>
+            }
+        </div>
+        
+        <!-- Privacy note -->
+        <div class="privacy-note">
+            <span class="privacy-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <rect x="3" y="11" width="18" height="11" rx="2"/>
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                </svg>
+            </span>
+            <span>Your credentials stay on this machine. We can't recover them for you.</span>
+        </div>
+        
+        <!-- Submit -->
+        <button class="btn-primary-large" @onclick="Submit">
+            Set up my AI
+        </button>
+        
+    </div>
+</div>
+
+@code {
+    [Parameter] public EventCallback<AdminAccountModel> OnAccountCreated { get; set; }
+    
+    private string email = "";
+    private string password = "";
+    private string confirmPassword = "";
+    
+    private string? emailError = null;
+    private string? passwordError = null;
+    private string? confirmError = null;
+    
+    private bool Validate()
+    {
+        emailError = null;
+        passwordError = null;
+        confirmError = null;
+        
+        var valid = true;
+        
+        if (string.IsNullOrWhiteSpace(email))
+        {
+            emailError = "Email is required";
+            valid = false;
+        }
+        else if (!email.Contains("@") || !email.Contains("."))
+        {
+            emailError = "Please enter a valid email";
+            valid = false;
+        }
+        
+        if (string.IsNullOrWhiteSpace(password))
+        {
+            passwordError = "Password is required";
+            valid = false;
+        }
+        else if (password.Length < 8)
+        {
+            passwordError = "Password must be at least 8 characters";
+            valid = false;
+        }
+        
+        if (password != confirmPassword)
+        {
+            confirmError = "Passwords don't match";
+            valid = false;
+        }
+        
+        return valid;
+    }
+    
+    private async Task Submit()
+    {
+        if (!Validate())
+        {
+            StateHasChanged();
+            return;
+        }
+        
+        var account = new AdminAccountModel
+        {
+            Email = email,
+            Password = password
+        };
+        
+        await OnAccountCreated.InvokeAsync(account);
+    }
+}

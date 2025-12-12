@@ -1,0 +1,76 @@
+﻿@using FluentValidation
+@using IIM.Shared.Models
+@inject IValidator<AdminAccountModel> Validator
+
+<div class="admin-panel panel">
+    <h3>Create Administrator Account</h3>
+
+    <p class="panel-subtitle">
+        This is the first system administrator.
+        You can add more users later.
+    </p>
+
+    <EditForm Model="@Model" OnValidSubmit="@HandleSubmit">
+
+        <ValidationSummary class="validation-summary" />
+
+        <div class="field-group">
+
+            <div class="field">
+                <label>Email</label>
+                <InputText class="input"
+                           @bind-Value="Model.Email"
+                           placeholder="admin@example.com" />
+                <ValidationMessage For="@(() => Model.Email)" />
+            </div>
+
+            <div class="field">
+                <label>Username</label>
+                <InputText class="input"
+                           @bind-Value="Model.UserName"
+                           placeholder="admin" />
+                <ValidationMessage For="@(() => Model.UserName)" />
+            </div>
+        </div>
+
+        <div class="field-group">
+
+            <div class="field">
+                <label>Password</label>
+                <InputText class="input"
+                           type="password"
+                           @bind-Value="Model.Password"
+                           placeholder="••••••••" />
+                <ValidationMessage For="@(() => Model.Password)" />
+            </div>
+
+            <div class="field">
+                <label>Confirm Password</label>
+                <InputText class="input"
+                           type="password"
+                           @bind-Value="Model.ConfirmPassword"
+                           placeholder="••••••••" />
+                <ValidationMessage For="@(() => Model.ConfirmPassword)" />
+            </div>
+
+        </div>
+
+        <div class="admin-panel-footer">
+            <button type="submit" class="btn-next">
+                Validate Admin Account
+            </button>
+        </div>
+
+    </EditForm>
+</div>
+
+@code {
+    [Parameter] public AdminAccountModel Model { get; set; } = new();
+    [Parameter] public EventCallback<AdminAccountModel> OnCreated { get; set; }
+
+    private async Task HandleSubmit()
+    {
+        var result = await Validator.ValidateAsync(Model);
+        await OnCreated.InvokeAsync(Model);
+    }
+}

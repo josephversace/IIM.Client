@@ -1,0 +1,138 @@
+﻿@using IIM.Shared.Models
+@using IIM.Shared.Interfaces
+@inject IInstallerService Installer
+@inject IAppSettingsBuilder AppSettingsBuilder
+@inject ISeaweedTomlWriter TomlWriter
+@inject IDockerComposeBuilder DockerComposeBuilder
+@inject NavigationManager Nav
+
+<div class="installer-box">
+    <h2>Installation</h2>
+
+    @if (!generated)
+    {
+        <p>Generate your configuration files before installing.</p>
+        <button class="btn-primary" @onclick="GenerateFiles">Generate Files</button>
+    }
+
+    @if (generated && !started)
+    {
+        <div class="preview-actions">
+            <button class="btn-secondary" @onclick="@(() => ShowPreview("yaml"))">
+                View docker-compose.yaml
+            </button>
+
+            <button class="btn-secondary" @onclick="@(() => ShowPreview("json"))">
+                View appsettings.json
+            </button>
+
+            <button class="btn-primary mt-3" @onclick="RunInstaller">
+                Run Installer
+            </button>
+        </div>
+    }
+
+    @if (started)
+    {
+        <div class="progress">
+            <div class="bar" style="width:@progress%"></div>
+        </div>
+
+        <pre class="log">@log</pre>
+
+        @if (done)
+        {
+            <button class="btn-primary" @onclick="Finish">Launch CAILE</button>
+        }
+    }
+
+    @if (!string.IsNullOrWhiteSpace(previewText))
+    {
+        <div class="preview-modal">
+            <h3>@previewTitle</h3>
+            <pre>@previewText</pre>
+
+            <button class="btn-secondary" @onclick="CopyPreview">Copy</button>
+            <button class="btn-secondary" @onclick="ClosePreview">Close</button>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public InstallContext Install { get; set; } = default!;
+
+    bool generated = false;
+    bool started = false;
+    bool done = false;
+
+    string log = "";
+    int progress = 0;
+
+    string previewText = "";
+    string previewTitle = "";
+
+    protected override void OnParametersSet()
+    {
+        // If parent passes a populated InstallContext, auto-show preview buttons
+        generated =
+            !string.IsNullOrWhiteSpace(Install?.DockerComposeYaml) &&
+            !string.IsNullOrWhiteSpace(Install?.AppSettingsJson);
+    }
+
+    private void GenerateFiles()
+    {
+        Install.DockerComposeYaml = DockerComposeBuilder.Build(Install);
+        Install.AppSettingsJson = AppSettingsBuilder.Build(Install);
+
+		
+        generated = true;
+		StateHasChanged();
+    }
+
+    private void ShowPreview(string type)
+    {
+        if (type == "yaml")
+        {
+            previewTitle = "docker-compose.yaml";
+            previewText = Install.DockerComposeYaml ?? "";
+        }
+        else
+        {
+            previewTitle = "appsettings.json";
+            previewText = Install.AppSettingsJson ?? "";
+        }
+    }
+
+    private void ClosePreview()
+    {
+        previewText = "";
+        previewTitle = "";
+    }
+
+    private async Task CopyPreview()
+    {
+        // you can integrate clipboard here when ready with JS interop
+        await Task.Delay(1);
+    }
+
+    private async Task RunInstaller()
+    {
+        if (!generated)
+            return;
+
+        started = true;
+        done = false;
+
+        Installer.OnLog += msg => { log += msg + "\n"; InvokeAsync(StateHasChanged); };
+        Installer.OnProgress += pct => { progress = pct; InvokeAsync(StateHasChanged); };
+
+        await Installer.RunInstallerAsync(Install);
+
+        done = true;
+    }
+
+    private void Finish()
+    {
+        Nav.NavigateTo("/");
+    }
+}

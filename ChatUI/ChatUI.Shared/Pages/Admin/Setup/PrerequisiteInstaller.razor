@@ -1,0 +1,351 @@
+﻿@using IIM.Shared.Models
+@using IIM.Shared.Interfaces
+@using System.Diagnostics
+@inject ISystemCheckService SystemCheckService
+@inject IPrerequisiteService PrereqService
+
+<div class="setup-prerequisites">
+    <div class="prereq-content">
+
+        @if (currentDependency != null)
+        {
+            <div class="prereq-card">
+
+                @if (dependencies.Count > 1)
+                {
+                    <span class="prereq-counter">@currentIndex of @dependencies.Count</span>
+                }
+
+                <div class="prereq-icon">
+                    @((MarkupString)currentDependency.IconSvg)
+                </div>
+
+                <h2 class="prereq-title">@currentDependency.Title</h2>
+                <p class="prereq-description">@currentDependency.Description</p>
+
+                @if (isInstalling)
+                {
+                    <div class="prereq-installing">
+                        <div class="loading-spinner"></div>
+                        <p>@installStatus</p>
+                    </div>
+                }
+                else if (currentDependency.IsResolved)
+                {
+                    <div class="prereq-success">
+                        <span class="success-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                                <path d="M5 13l4 4L19 7" />
+                            </svg>
+                        </span>
+                        <p>@currentDependency.SuccessMessage</p>
+                    </div>
+
+                    <button class="btn-primary-large" @onclick="NextDependency">
+                        Continue
+                    </button>
+                }
+                else
+                {
+                    <button class="btn-primary-large" @onclick="InstallCurrent">
+                        @currentDependency.ActionText
+                    </button>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="prereq-complete">
+                <div class="success-icon-large">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <path d="M5 13l4 4L19 7" />
+                    </svg>
+                </div>
+
+                <h2>System ready.</h2>
+                <p>All required components are installed.</p>
+
+                <button class="btn-primary-large" @onclick="Complete">
+                    Continue
+                </button>
+            </div>
+        }
+
+    </div>
+</div>
+
+@code {
+    [Parameter] public SystemCheckResult SystemCheck { get; set; } = new();
+    [Parameter] public EventCallback OnAllResolved { get; set; }
+
+    private List<Dependency> dependencies = new();
+    private Dependency? currentDependency => dependencies.FirstOrDefault(d => !d.IsResolved);
+    private int currentIndex => dependencies.TakeWhile(d => d.IsResolved).Count() + 1;
+
+    private bool isInstalling = false;
+    private string installStatus = "";
+
+    // SVG Icons
+    private const string WslIcon = @"<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.5'>
+        <rect x='2' y='3' width='20' height='14' rx='2'/>
+        <path d='M8 21h8M12 17v4'/>
+        <path d='M7 8l3 3-3 3M12 14h4'/>
+    </svg>";
+
+    private const string DockerIcon = @"<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.5'>
+        <rect x='3' y='7' width='3' height='3'/>
+        <rect x='7' y='7' width='3' height='3'/>
+        <rect x='11' y='7' width='3' height='3'/>
+        <path d='M4 16s1-1 4-1 5 2 8 2 4-1 4-1'/>
+    </svg>";
+
+    private const string AiIcon = @"<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.5'>
+        <circle cx='12' cy='12' r='9'/>
+        <circle cx='12' cy='12' r='3'/>
+        <path d='M12 3v3M12 18v3M3 12h3M18 12h3'/>
+    </svg>";
+
+    protected override void OnInitialized()
+    {
+        BuildDependencyList();
+    }
+
+    private void BuildDependencyList()
+    {
+        dependencies.Clear();
+
+        //
+        // ================================================================
+        // WINDOWS (Podman-based)
+        // ================================================================
+        //
+        if (OperatingSystem.IsWindows())
+        {
+            // 1. WSL2 must exist
+            if (SystemCheck.HasWsl2 != true)
+            {
+                dependencies.Add(new Dependency(
+                    "wsl2", WslIcon,
+                    "Install WSL 2",
+                    "WSL2 is required to run Linux containers.",
+                    "Install WSL2",
+                    "WSL2 installed.",
+                    async () =>
+                    {
+                        await PrereqService.InstallWsl2Async(SystemCheck, Callback(), default);
+                    },
+                    true
+                ));
+                return;
+            }
+
+            // 2. Ubuntu must exist
+            if (SystemCheck.UbuntuInstalled != true)
+            {
+                dependencies.Add(new Dependency(
+                    "ubuntu",
+                    WslIcon,
+                    "Install Ubuntu",
+                    "Ubuntu environment needed for Podman-based container engine.",
+                    "Install Ubuntu",
+                    "Ubuntu installed.",
+                    async () =>
+                    {
+                        await PrereqService.InstallContainerRuntimeAsync(SystemCheck, Callback(), default);
+                    }
+                ));
+                return;
+            }
+
+            // 3. Podman (as replacement for Docker)
+            if (SystemCheck.HasDocker != true) // repurposing field; rename later to HasContainerRuntime?
+            {
+                dependencies.Add(new Dependency(
+                    "podman",
+                    DockerIcon,
+                    "Install Podman Engine",
+                    "Podman provides a lightweight Docker-compatible container engine.",
+                    "Install Podman",
+                    "Podman engine installed.",
+                    async () =>
+                    {
+                        await PrereqService.InstallContainerRuntimeAsync(SystemCheck, Callback(), default);
+                    }
+                ));
+                return;
+            }
+        }
+
+        //
+        // ================================================================
+        // MACOS (unchanged from your original logic)
+        // ================================================================
+        //
+        if (OperatingSystem.IsMacOS())
+        {
+            if (SystemCheck.HasPackageManager != true)
+            {
+                dependencies.Add(new Dependency(
+                    "brew",
+                    DockerIcon,
+                    "Install Homebrew",
+                    "Homebrew is required on macOS.",
+                    "Install Homebrew",
+                    "Homebrew installed.",
+                    InstallHomebrew
+                ));
+                return;
+            }
+
+            if (SystemCheck.ColimaInstalled != true)
+            {
+                dependencies.Add(new Dependency(
+                    "colima",
+                    DockerIcon,
+                    "Install Colima",
+                    "Colima provides a Docker-compatible runtime on macOS.",
+                    "Install Colima",
+                    "Colima installed.",
+                    async () =>
+                        await PrereqService.InstallContainerRuntimeAsync(
+                            SystemCheck, Callback(), default)
+                ));
+                return;
+            }
+
+            if (SystemCheck.HasDocker != true)
+            {
+                dependencies.Add(new Dependency(
+                    "docker-mac",
+                    DockerIcon,
+                    "Install Docker CLI",
+                    "Docker/Podman CLI needed for macOS.",
+                    "Install Docker",
+                    "Docker installed.",
+                    InstallDockerMac
+                ));
+                return;
+            }
+        }
+
+        //
+        // ================================================================
+        // FOUNDRY (shared)
+        // ================================================================
+        //
+        if (SystemCheck.HasFoundry != true)
+        {
+            dependencies.Add(new Dependency(
+                "foundry",
+                AiIcon,
+                "Install AI Runtime",
+                "Microsoft Foundry runtime is required.",
+                "Install Foundry",
+                "Foundry installed.",
+                async () =>
+                {
+                    await PrereqService.InstallFoundryAsync(SystemCheck, Callback(), default);
+
+
+                }
+            ));
+            return;
+        }
+
+    }
+
+    //
+    // -------------------------------------------------------------
+    // INSTALL ACTIONS
+    // -------------------------------------------------------------
+    //
+
+    private async Task InstallHomebrew()
+    {
+        Process.Start("open", "https://brew.sh/");
+        await Task.CompletedTask;
+    }
+
+    private async Task InstallDockerMac()
+    {
+        Process.Start("open", "https://docs.docker.com/desktop/install/mac-install/");
+        await Task.CompletedTask;
+    }
+
+    //
+    // -------------------------------------------------------------
+    // STATE MACHINE / INSTALL FLOW
+    // -------------------------------------------------------------
+    //
+
+    private Progress<string> Callback()
+        => new(msg =>
+        {
+            installStatus = msg;
+            InvokeAsync(StateHasChanged);
+        });
+
+    private async Task InstallCurrent()
+    {
+        if (currentDependency == null)
+            return;
+
+        isInstalling = true;
+        installStatus = "Installing…";
+        StateHasChanged();
+
+        try
+        {
+            await currentDependency.InstallAction.Invoke();
+
+            currentDependency.IsResolved = true;
+
+            // RE-EVAL CHECKS after each install
+            SystemCheck = await SystemCheckService.RunAsync();
+            BuildDependencyList();
+
+            if (currentDependency == null)
+                return;
+
+            installStatus = currentDependency.SuccessMessage;
+        }
+        catch (Exception ex)
+        {
+            installStatus = $"Error: {ex.Message}";
+        }
+        finally
+        {
+            isInstalling = false;
+            StateHasChanged();
+        }
+    }
+
+    private void NextDependency()
+    {
+        if (currentDependency == null)
+            Complete();
+        else
+            StateHasChanged();
+    }
+
+    private Task Complete()
+        => OnAllResolved.InvokeAsync();
+
+    //
+    // -------------------------------------------------------------
+    // Dependency class
+    // -------------------------------------------------------------
+    //
+    private record Dependency(
+        string Id,
+        string IconSvg,
+        string Title,
+        string Description,
+        string ActionText,
+        string SuccessMessage,
+        Func<Task> InstallAction,
+        bool MayRequireRestart = false)
+    {
+        public bool IsResolved { get; set; }
+    }
+}

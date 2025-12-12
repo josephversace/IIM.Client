@@ -1,0 +1,63 @@
+﻿@page "/reset"
+@using ChatUI.Shared.Services
+@inject AuthClient Auth
+@inject NavigationManager Nav
+
+
+<div class="auth-container">
+    <div class="auth-card">
+        <h2>Reset Password</h2>
+
+        <div class="input-group">
+            <input @bind="Email" placeholder="Email" type="email" />
+        </div>
+
+        <div class="input-group">
+            <input @bind="Token" placeholder="Reset token" />
+        </div>
+
+        <div class="input-group">
+            <input @bind="Password" placeholder="New password" type="password" />
+        </div>
+
+        <div class="input-group">
+            <input @bind="Confirm" placeholder="Confirm password" type="password" />
+        </div>
+
+        <button @onclick="DoReset" class="login-btn">Update Password</button>
+
+        @if (!string.IsNullOrWhiteSpace(Message))
+        {
+            <p class="note">@Message</p>
+        }
+    </div>
+</div>
+
+@code {
+    string Email = string.Empty;
+    string Token = string.Empty;
+    string Password = string.Empty;
+    string Confirm = string.Empty;
+    string? Message;
+
+    async Task DoReset()
+    {
+        if (Password != Confirm)
+        {
+            Message = "Passwords do not match.";
+            return;
+        }
+
+        var ok = await Auth.ResetPasswordAsync(Email, Token, Password);
+
+        if (ok)
+        {
+            Message = "Password updated. Redirecting to login...";
+            Nav.NavigateTo("/login", forceLoad: true);
+        }
+        else
+        {
+            Message = "Password reset failed.";
+        }
+    }
+}

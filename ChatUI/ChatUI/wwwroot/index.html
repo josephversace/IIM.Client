@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>ChatUI</title>
+    <base href="/" />
+    <link rel="stylesheet" href="_content/ChatUI.Shared/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="_content/ChatUI.Shared/app.css" />
+    <link rel="stylesheet" href="_content/ChatUI.Shared/css/appshell.css" />
+    
+    <link href="_content/Blazored.Typeahead/blazored-typeahead.css" rel="stylesheet" />
+    <script src="_content/Blazored.Typeahead/blazored-typeahead.js"></script>
+
+    <link rel="stylesheet" href="app.css" />
+    <link rel="stylesheet" href="ChatUI.styles.css" />
+    <link rel="icon" href="data:,">
+</head>
+
+<body>
+
+    <div class="status-bar-safe-area"></div>
+
+    <div id="app">Loading...</div>
+
+    <script src="_framework/blazor.webview.js" autostart="false"></script>
+
+</body>
+
+<script>
+    const saved = localStorage.getItem("app-theme");
+    if (saved) {
+        document.documentElement.setAttribute("data-theme", saved);
+    }
+</script>
+
+
+</html>

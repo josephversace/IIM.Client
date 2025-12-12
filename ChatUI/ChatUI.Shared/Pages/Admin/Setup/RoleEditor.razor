@@ -1,0 +1,80 @@
+﻿@using IIM.Shared.Models
+
+<div class="roles-panel">
+    <h3>Roles</h3>
+
+    <div class="role-chip-row">
+        @foreach (var role in Roles)
+        {
+            <div class="chip @(role.IsSystem ? "chip-locked" : "")">
+                <span>@role.Name</span>
+
+                @if (!role.IsSystem)
+                {
+                    <button type="button"
+                            class="chip-remove"
+                            @onclick="() => RemoveRole(role)">
+                        ×
+                    </button>
+                }
+            </div>
+        }
+    </div>
+
+    <details class="advanced-roles">
+        <summary>Customize roles</summary>
+
+        <div class="add-role-row">
+            <InputText class="new-role-input"
+                       @bind-Value="newRoleName"
+                       @bind-Value:event="oninput"
+                       placeholder="New role name" />
+
+            <button type="button"
+                    class="btn-add"
+                    @onclick="AddRole">
+                Add
+            </button>
+        </div>
+
+        <div class="advanced-note">
+            Only create roles your agency actually needs.
+            ("Investigator", "Analyst", and "Supervisor" are common additions.)
+        </div>
+    </details>
+</div>
+
+@code {
+    [Parameter] public List<RoleDefinition> Roles { get; set; } = new();
+    [Parameter] public EventCallback<List<RoleDefinition>> OnRolesChanged { get; set; }
+
+    private string newRoleName = string.Empty;
+
+    async Task AddRole()
+    {
+        var name = newRoleName?.Trim();
+        if (string.IsNullOrWhiteSpace(name))
+            return;
+
+        if (Roles.Any(r => r.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+        {
+            newRoleName = string.Empty;
+            return;
+        }
+
+        Roles.Add(new RoleDefinition
+        {
+            Name = name,
+            IsSystem = false
+        });
+
+        newRoleName = "";
+        await OnRolesChanged.InvokeAsync(Roles);
+    }
+
+    async Task RemoveRole(RoleDefinition role)
+    {
+        Roles.Remove(role);
+        await OnRolesChanged.InvokeAsync(Roles);
+    }
+}

@@ -1,0 +1,66 @@
+﻿.app-shell {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+	min-height: 0;
+	background: var(--bg-primary);
+}
+
+/* Top Bar */
+.top-bar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	height: 52px;
+	padding: 0 20px;
+	background: var(--bg-secondary);
+	border-bottom: 1px solid var(--border-subtle);
+}
+
+.logo {
+	color: var(--text-primary);
+}
+
+.icon-btn {
+	width: 32px;
+	height: 32px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: transparent;
+	border: none;
+	border-radius: var(--radius-sm);
+	color: var(--text-muted);
+	cursor: pointer;
+}
+
+	.icon-btn:hover {
+		background: var(--bg-tertiary);
+		color: var(--text-secondary);
+	}
+
+/* Main layout */
+.main-content {
+	flex: 1;
+	display: flex;
+	min-height: 0;
+	overflow: hidden;
+}
+
+/* Sidebar */
+.sidebar {
+	width: 240px;
+	background: var(--bg-secondary);
+	border-right: 1px solid var(--border-subtle);
+	display: flex;
+	flex-direction: column;
+}
+
+.sidebar-header {
+	color: var(--text-muted);
+}
+
+.memory-item:hover,
+.agent-item:hover {
+	background: var(--bg-tertiary);
+}

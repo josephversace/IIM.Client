@@ -1,0 +1,7 @@
+﻿.chat-messages::-webkit-scrollbar-thumb {
+	background: var(--border-medium);
+}
+
+	.chat-messages::-webkit-scrollbar-thumb:hover {
+		background: var(--text-muted);
+	}

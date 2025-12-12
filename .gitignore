@@ -1,0 +1,26 @@
+# Visual Studio
+.vs/
+*.user
+*.suo
+
+# .NET build output
+bin/
+obj/
+
+# MAUI / platform output
+Platforms/*/bin/
+Platforms/*/obj/
+
+# Runtime API payloads
+**/Api/
+**/Api-mac/
+
+# AI assets
+models/
+*.onnx
+*.gguf
+*.bin
+
+# OS junk
+.DS_Store
+Thumbs.db

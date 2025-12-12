@@ -1,0 +1,228 @@
+﻿@using System.IO
+@using IIM.Shared.Models
+@using System.Text.Json
+@using IIM.Shared.Interfaces
+@inject IFilePickerService FilePicker
+
+<div class="storage-config-page">
+
+    <!-- INTRO -->
+    <div class="storage-intro">
+        <h2>Storage & Data Separation</h2>
+
+        <p>
+            By default we create a secure, encrypted storage quarantine inside
+            <code>~/.iim</code>. Files stored here cannot be read outside of this
+            application, ensuring confidentiality even if the machine is accessed directly.
+        </p>
+
+        <p>
+            You can continue with this standard configuration — or extend storage
+            into additional volumes for physical separation, replication, and
+            classification-based routing powered by AI, hashing, or human review.
+        </p>
+
+        <div class="choice-grid">
+            <div class="choice-card" @onclick="UseDefault">
+                <h3>Default Quarantine (Recommended)</h3>
+                <p>One secure store, automatically managed. Zero setup.</p>
+
+                <label class="form-check-label mt-2">
+                    <input type="checkbox" class="form-check-input" @bind="simpleEncrypt" />
+                    Encrypt default quarantine store (recommended)
+                </label>
+            </div>
+
+            <div class="choice-card" @onclick="EnableAdvanced">
+                <h3>Add Storage Tiers</h3>
+                <p>Optional. Create isolated or replicated volumes based on tags & sensitivity.</p>
+            </div>
+        </div>
+    </div>
+
+
+    @if (advancedEnabled)
+    {
+        <!-- ADVANCED STORAGE SECTION -->
+        <div class="advanced-storage">
+
+            <h2>Advanced Storage Configuration</h2>
+            <p class="muted">Configure optional separation and routing rules...</p>
+            <hr />
+
+            <!-- TIER EDITOR -->
+            <div class="tiers-header">
+                <h3>Storage Levels (Isolation Zones)</h3>
+
+                <div class="header-btns">
+                    <button class="btn btn-outline-secondary btn-sm" @onclick="CreateDefaultTiers">
+						3-Tier Profile (Low|Med|High))
+                    </button>
+
+                    <button class="btn btn-outline-secondary btn-sm" @onclick="AddLevel">
+                        Add Tier
+                    </button>
+                </div>
+            </div>
+
+            <!-- LEVEL CARDS -->
+            @foreach (var level in Config.Levels)
+            {
+                <StorageLevelEditor Level="@level"
+                                    IsQuarantine="@(level.Name == "Quarantine")" />
+            }
+
+            <!-- SUMMARY -->
+         
+        </div>
+    }
+    <div class="summary">
+@*         <h3>Summary</h3>
+
+        <pre>@JsonSerializer.Serialize(Config, new JsonSerializerOptions { WriteIndented = true })</pre> *@
+
+        <button class="btn btn-success mt-3"
+                disabled="@(!choiceMade)"
+                @onclick="SubmitAdvanced">
+            Apply Storage Configuration
+        </button>
+    </div>
+</div>
+
+
+
+@code {
+    [Parameter] public StorageConfig Config { get; set; } = new();
+    [Parameter] public EventCallback<StorageConfig> OnStorageConfigured { get; set; }
+
+
+    bool choiceMade { get; set; } = false;
+
+    bool advancedEnabled = false;
+    bool simpleEncrypt = true;
+
+    string newLevelName = "";
+    string newLevelPath = "";
+    string newLevelTags = "";
+    bool newLevelEncrypted = false;
+    int newLevelReplication = 1;
+
+    protected override void OnInitialized()
+    {
+        if (Config.Levels == null)
+            Config.Levels = new List<SeparationLevel>();
+
+        if (!Config.Levels.Any())
+        {
+            SeedDefaultQuarantine();
+        }
+        else
+        {
+            var q = Config.Levels.FirstOrDefault(l =>
+                l.Name.Equals("quarantine", StringComparison.OrdinalIgnoreCase));
+
+            if (q is not null)
+                simpleEncrypt = q.Encrypted;
+        }
+    }
+
+    void SeedDefaultQuarantine()
+    {
+        var userRoot = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var basePath = Path.Combine(userRoot, ".iim", "storage");
+        var quarantinedefault = Path.Combine(basePath, "quarantine");
+
+        Config.Levels.Clear();
+
+        var level = new SeparationLevel
+        {
+            Name = "Quarantine",
+            Encrypted = simpleEncrypt,
+            Replication = 1,
+            Tags = new()
+        };
+
+        level.Paths.Add(quarantinedefault);
+        Config.Levels.Add(level);
+    }
+
+    async Task UseDefault()
+    {
+		choiceMade = true;
+        advancedEnabled = false;
+        SeedDefaultQuarantine();
+        StateHasChanged();
+    }
+
+    void EnableAdvanced()
+    {
+        choiceMade = true;
+        advancedEnabled = true;
+    }
+
+    void AddLevel()
+    {
+        EnsureLevel("", "", new());
+    }
+
+    void RemoveLevel(SeparationLevel lvl) => Config.Levels.Remove(lvl);
+
+    async Task PickFolder()
+    {
+        try
+        {
+            var result = await FilePicker.PickFolderAsync();
+            if (!string.IsNullOrWhiteSpace(result))
+                newLevelPath = result;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Folder pick failed: {ex.Message}");
+        }
+    }
+
+    void CreateDefaultTiers()
+    {
+        var userRoot = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var basePath = Path.Combine(userRoot, ".iim", "storage");
+
+        EnsureLevel("Low", Path.Combine(basePath, "low"), new() { "low", "public", "bulk" });
+        EnsureLevel("Medium", Path.Combine(basePath, "medium"), new() { "medium", "internal" });
+        EnsureLevel("High", Path.Combine(basePath, "high"), new() { "restricted", "pii", "phi" });
+    }
+
+    void EnsureLevel(string name, string path, List<string> tags)
+    {
+        if (Config.Levels.Any(l => l.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+            return;
+
+        var level = new SeparationLevel
+        {
+            Name = name,
+            Paths = new() { path },
+            Encrypted = false,
+            Replication = 1,
+            Tags = tags
+        };
+
+        Config.Levels.Add(level);
+    }
+
+    void TryAddTag(SeparationLevel lvl, KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && !string.IsNullOrWhiteSpace(lvl.NewTagInput))
+        {
+            if (!lvl.Tags.Contains(lvl.NewTagInput, StringComparer.OrdinalIgnoreCase))
+                lvl.Tags.Add(lvl.NewTagInput.Trim());
+
+            lvl.NewTagInput = "";
+        }
+    }
+
+    void RemoveTag(SeparationLevel lvl, string tag) => lvl.Tags.Remove(tag);
+
+    async Task SubmitAdvanced()
+    {
+        await OnStorageConfigured.InvokeAsync(Config);
+    }
+}

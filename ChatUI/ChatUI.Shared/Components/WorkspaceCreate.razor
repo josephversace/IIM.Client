@@ -1,0 +1,37 @@
+﻿@using ChatUI.Shared.Services
+@using ChatUI.Shared.States
+@using IIM.Shared.Enums
+@using IIM.Shared.Models
+@inject ApiClient Api
+@inject WorkspaceEventBus WorkspaceEvents
+
+<div class="workspace-create-card">
+    <h2 class="wc-title">Create Workspace</h2>
+
+    <div class="wc-field">
+        <label class="wc-label">Name</label>
+        <InputText @bind-Value="Model.Name" class="wc-input" />
+    </div>
+
+    <div class="wc-field">
+        <label class="wc-label">Description</label>
+        <InputTextArea @bind-Value="Model.Description" class="wc-input wc-textarea" />
+    </div>
+
+    <button class="wc-btn" @onclick="Create">Create</button>
+</div>
+
+@code {
+    private CreateWorkspaceRequest Model = new();
+
+    private async Task Create()
+    {
+        var ws = await Api.CreateWorkspaceAsync(Model);
+
+        if (ws != null)
+        {
+            WorkspaceEvents.SetWorkspace(ws);
+            WorkspaceEvents.PublishViewMode("split");
+        }
+    }
+}

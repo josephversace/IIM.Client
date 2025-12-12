@@ -1,0 +1,61 @@
+﻿@page "/mfa"
+@using Microsoft.AspNetCore.WebUtilities
+@using ChatUI.Shared.Services
+@using IIM.Shared.Models
+@inject AuthClient Auth
+@inject NavigationManager Nav
+
+
+<h3>Multi-Factor Authentication</h3>
+
+<div class="auth-card">
+    <p>Enter the 6-digit authenticator code.</p>
+
+    <input class="auth-code"
+           @bind="Code"
+           maxlength="6"
+           placeholder="123456" />
+
+    <button @onclick="VerifyMfa" class="login-btn">Verify Code</button>
+
+    @if (!string.IsNullOrWhiteSpace(ErrorMessage))
+    {
+        <p class="error">@ErrorMessage</p>
+    }
+
+    <p class="note">
+        Lost your device?
+        <a href="/mfa/recovery">Use a recovery code</a>
+    </p>
+</div>
+
+@code {
+    string Code = "";
+    string? UserId;
+    string? ReturnUrl;
+    string? ErrorMessage;
+
+    protected override void OnInitialized()
+    {
+        var uri = Nav.ToAbsoluteUri(Nav.Uri);
+        var query = QueryHelpers.ParseQuery(uri.Query);
+
+        UserId = query.ContainsKey("user") ? query["user"].ToString() : null;
+        ReturnUrl = query.ContainsKey("return") ? query["return"].ToString() : "/dashboard";
+    }
+
+    async Task VerifyMfa()
+    {
+        var result = await Auth.CompleteMfaAsync(new MfaLoginRequest(UserId!, Code));
+
+        if (result?.Success == true)
+        {
+            Nav.NavigateTo(ReturnUrl ?? "/dashboard", forceLoad: true);
+        }
+        else
+        {
+            ErrorMessage = "Invalid MFA Code.";
+        }
+
+    }
+}

@@ -1,0 +1,18 @@
+﻿* {
+	margin: 0;
+	padding: 0;
+	box-sizing: border-box;
+}
+
+body {
+	font-family: 'DM Sans', -apple-system, sans-serif;
+	background: var(--bg-primary);
+	color: var(--text-primary);
+	min-height: 100vh;
+	overflow-y: auto;
+	overflow-x: hidden;
+}
+
+	body.chat-mode {
+		overflow: hidden;
+	}

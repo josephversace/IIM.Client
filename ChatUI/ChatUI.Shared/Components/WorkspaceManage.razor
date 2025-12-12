@@ -1,0 +1,293 @@
+﻿@using ChatUI.Shared.Services
+@using ChatUI.Shared.States
+@using IIM.Shared.Enums
+@using IIM.Shared.Models
+@inject ApiClient Api
+@inject WorkspaceEventBus WorkspaceEvents
+
+@if (Workspace == null)
+{
+    <div class="workspace-empty">No workspace loaded.</div>
+}
+else
+{
+    <div class="workspace-manage">
+
+        <!-- HEADER -->
+
+
+        <!-- GENERAL SECTION -->
+        <div class="wm-section">
+
+            <div class="wm-section-header">
+                @if (!IsEditing)
+                {
+                    <button class="wm-icon-btn" @onclick="EnableEdit">
+                        <span class="material-icons">edit</span>
+                    </button>
+                }
+            </div>
+
+            <div class="wm-field-grid">
+
+                <!-- NAME -->
+                <div class="wm-field">
+               
+                    @if (IsEditing)
+					{
+						<div class="wm-label">Name</div>
+                        <input class="wm-input" @bind="EditModel.Name" />
+                    }
+                    else
+                    {
+                        <div class="wm-value">@Workspace.Name</div>
+                    }
+                </div>
+
+                <!-- DESCRIPTION -->
+                <div class="wm-field">
+                 
+                    @if (IsEditing)
+					{
+						<div class="wm-label">Description</div>
+                        <textarea class="wm-input" @bind="EditModel.Description"></textarea>
+                    }
+                    else
+                    {
+                        <div class="wm-value text-muted">@Workspace.Description</div>
+                    }
+                </div>
+
+                <!-- TYPE -->
+                <div class="wm-field">
+                    <div class="wm-label">Investigation Type</div>
+
+                    @if (IsEditing)
+                    {
+                        <select class="wm-input" @bind="EditModel.Type">
+                            @foreach (var t in Enum.GetValues<WorkspaceType>())
+                            {
+                                <option value="@t">@t</option>
+                            }
+                        </select>
+                    }
+                    else
+                    {
+                        <div class="wm-value">@Workspace.Type</div>
+                    }
+                </div>
+
+                <!-- CREATED / UPDATED -->
+                <div class="wm-meta">
+                    <div>Created: @Workspace.CreatedAt.ToLocalTime().ToString("MMM d, yyyy HH:mm")</div>
+                    <div>Last updated: @Workspace.UpdatedAt.ToLocalTime().ToString("MMM d, yyyy HH:mm")</div>
+                </div>
+            </div>
+
+            @if (IsEditing)
+            {
+                <div class="wm-actions">
+                    <button class="wm-btn-primary" @onclick="SaveDetails">Save</button>
+                    <button class="wm-btn-secondary" @onclick="CancelEdit">Cancel</button>
+                </div>
+            }
+
+        </div>
+
+
+        <!-- MEMBERS SECTION -->
+        <div class="wm-section mt-4 mb-4">
+            <div class="wm-section-header">
+                <div class="wm-section-title">Members</div>
+            </div>
+
+            <!-- USER LIST -->
+            <div class="wm-users">
+                @foreach (var user in Workspace.Users.OrderBy(u => u.DisplayName))
+                {
+                    <div class="wm-user-row">
+                        <div class="wm-user-info">
+                            <div class="wm-avatar">@user.DisplayName[0]</div>
+                            <div>
+                                <div class="wm-user-name">@user.DisplayName</div>
+                                <div class="wm-user-email">@user.Email</div>
+                            </div>
+                        </div>
+
+                        <!-- ROLE -->
+                        <select class="wm-role"
+                                value="@user.Role"
+                                @onchange="e => UpdateRole(user.UserId, ParseRole(e.Value))">
+                            @foreach (var r in Enum.GetValues<WorkspaceRole>())
+                            {
+                                <option value="@r">@r</option>
+                            }
+                        </select>
+
+                        <!-- REMOVE -->
+                        <button class="wm-remove-btn" @onclick="() => RemoveUser(user.UserId)">
+                            <span class="material-icons">close</span>
+                        </button>
+                    </div>
+                }
+            </div>
+
+            <!-- ADD MEMBER -->
+            <div class="wm-add-box">
+
+                <input class="wm-input"
+                       placeholder="Search users..."
+                       @bind="SearchTerm"
+                       @bind:event="oninput" />
+
+                @if (SearchResults.Any())
+                {
+                    <div class="wm-search-results">
+                        @foreach (var u in SearchResults)
+                        {
+                            <div class="wm-search-item" @onclick="() => SelectUser(u)">
+                                <div class="wm-avatar">@u.UserName?[0]</div>
+                                <div>
+                                    <div class="wm-user-name">@u.UserName</div>
+                                    <div class="wm-user-email">@u.Email</div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+
+                @if (SelectedUser != null)
+                {
+                    <div class="wm-add-row">
+                        Adding: <strong>@SelectedUser.UserName</strong>
+                        <select class="wm-input" @bind="NewUserRole">
+                            @foreach (var r in Enum.GetValues<WorkspaceRole>())
+                            {
+                                <option value="@r">@r</option>
+                            }
+                        </select>
+
+                        <button class="wm-btn-primary" @onclick="AddUser">Add</button>
+                        <button class="wm-btn-secondary" @onclick="ClearSelection">Cancel</button>
+                    </div>
+                }
+            </div>
+
+        </div>
+
+    </div>
+}
+
+@code {
+    private Workspace? Workspace => WorkspaceEvents.CurrentWorkspace;
+
+    private UpdateWorkspaceRequest EditModel = new();
+
+    private bool IsEditing = false;
+
+    // User search
+    private string SearchTerm = "";
+    private List<ApplicationUser> SearchResults = new();
+    private ApplicationUser? SelectedUser;
+    private WorkspaceRole NewUserRole = WorkspaceRole.Viewer;
+
+    protected override void OnParametersSet()
+    {
+        if (Workspace != null)
+        {
+            EditModel = new UpdateWorkspaceRequest
+            {
+                Name = Workspace.Name,
+                Description = Workspace.Description,
+                Type = Workspace.Type
+            };
+        }
+    }
+
+    void EnableEdit() => IsEditing = true;
+    void CancelEdit() => IsEditing = false;
+
+    private async Task SaveDetails()
+    {
+        await Api.UpdateWorkspaceAsync(Workspace!.Id, EditModel, default);
+        IsEditing = false;
+        await RefreshWorkspace();
+    }
+
+    private async Task RefreshWorkspace()
+    {
+        var ws = await Api.GetWorkspaceAsync(WorkspaceEvents.WorkspaceId, default);
+        if (ws != null)
+            WorkspaceEvents.SetWorkspace(ws);
+    }
+
+    private WorkspaceRole ParseRole(object value) =>
+        Enum.Parse<WorkspaceRole>(value.ToString()!);
+
+    private async Task UpdateRole(string userId, WorkspaceRole role)
+    {
+        var req = new UpdateWorkspaceRequest
+        {
+            UsersToUpdate = new()
+            {
+                new UserRoleUpdate { UserId = userId, Role = role }
+            }
+        };
+
+        await Api.UpdateWorkspaceAsync(Workspace!.Id, req, default);
+        await RefreshWorkspace();
+    }
+
+    private async Task RemoveUser(string userId)
+    {
+        var req = new UpdateWorkspaceRequest
+        {
+            UsersToRemove = new() { userId }
+        };
+        await Api.UpdateWorkspaceAsync(Workspace!.Id, req, default);
+        await RefreshWorkspace();
+    }
+
+    private async Task OnSearchChanged()
+    {
+        if (SearchTerm.Length < 2)
+        {
+            SearchResults.Clear();
+            return;
+        }
+
+        SearchResults = await Api.SearchUsersAsync(SearchTerm);
+    }
+
+    private async Task AddUser()
+    {
+        if (SelectedUser == null)
+            return;
+
+        var req = new UpdateWorkspaceRequest
+        {
+            UsersToAdd = new()
+            {
+                new UserRoleUpdate { UserId = SelectedUser.Id, Role = NewUserRole }
+            }
+        };
+
+        await Api.UpdateWorkspaceAsync(Workspace!.Id, req, default);
+        ClearSelection();
+        await RefreshWorkspace();
+    }
+
+    private void SelectUser(ApplicationUser user)
+    {
+        SelectedUser = user;
+        SearchTerm = "";
+        SearchResults.Clear();
+    }
+
+    private void ClearSelection()
+    {
+        SelectedUser = null;
+        SearchTerm = "";
+        SearchResults.Clear();
+    }
+}

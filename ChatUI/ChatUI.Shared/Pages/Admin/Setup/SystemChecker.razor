@@ -1,0 +1,192 @@
+﻿
+@using IIM.Shared.Interfaces
+@using IIM.Shared.Models
+@using IIM.Shared.Models.Core
+
+@inject ISystemCheckService SystemCheck
+
+<div class="wizard-step">
+    <div class="step-header">
+        <h2>Hello.</h2>
+        <p class="subtitle">
+            We’re just going to look around and see what this system can do.
+            <br />
+            <span class="accent">Think different.</span>
+        </p>
+    </div>
+
+    <div class="step-content">
+        @if (_result.IsRunning && !_result.HasRun)
+        {
+            <div class="checking-panel">
+                <div class="spinner"></div>
+                <p>Checking your system…</p>
+            </div>
+        }
+        else if (_result.HasRun)
+        {
+            <div class="config-box">
+                <h4>System Check</h4>
+                <ul class="status-list">
+                    <li>
+                        <span class="@StatusIcon(_result.HasPackageManager)"></span>
+                        Package manager
+                        <span class="@StatusText(_result.HasPackageManager)">
+                            @PackageManagerText()
+                        </span>
+                    </li>
+                    <li>
+                        <span class="@StatusIcon(_result.HasDocker)"></span>
+                        Containers
+                        <span class="@StatusText(_result.HasDocker)">
+                            @DockerText()
+                        </span>
+                    </li>
+
+                    @if (OperatingSystem.IsWindows())
+                    {
+                        <li>
+                            <span class="@StatusIcon(_result.HasWsl2)"></span>
+                            WSL 2
+                            <span class="@StatusText(_result.HasWsl2)">
+                                @WslText()
+                            </span>
+                        </li>
+                    }
+
+                    <li>
+                        <span class="@StatusIcon(_result.HasFoundry)"></span>
+                        Microsoft Foundry
+                        <span class="@StatusText(_result.HasFoundry)">
+                            @FoundryText()
+                        </span>
+                    </li>
+
+                    <li>
+                        <span class="@StatusIcon(_result.HasEnoughDisk)"></span>
+                        Disk space
+                        <span class="@StatusText(_result.HasEnoughDisk)">
+                            @DiskText()
+                        </span>
+                    </li>
+
+                    <li>
+                        <span class="@StatusIcon(_result.HasEnoughMemory)"></span>
+                        Memory
+                        <span class="@StatusText(_result.HasEnoughMemory)">
+                            @MemoryText()
+                        </span>
+                    </li>
+                </ul>
+            </div>
+        }
+        else
+        {
+            <div class="config-box">
+                <p class="text-muted">Preparing to check your system…</p>
+            </div>
+        }
+    </div>
+
+    <div class="step-navigation">
+        <button class="btn-outline" disabled>Back</button>
+        <button class="btn-primary"
+                disabled="@(!_result.HasRun)"
+                @onclick="Next">
+            Continue
+        </button>
+    </div>
+</div>
+
+@code {
+    private SystemCheckResult _result = new() { IsRunning = true, HasRun = false };
+
+    [Parameter] public EventCallback<int> OnCompleted { get; set; }
+
+    [Parameter] public EventCallback<SystemCheckResult> OnSystemCheckCompleted { get; set; }
+
+	[Parameter] public int StepIndex { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Mac-style: just start.
+        _result = await SystemCheck.RunAsync();
+
+        await NotifyCompletion();
+
+        StateHasChanged();
+    }
+
+
+
+    private async Task Next()
+    {
+        if (OnCompleted.HasDelegate)
+            await OnCompleted.InvokeAsync(StepIndex++);
+    }
+
+    private async Task NotifyCompletion()
+    {
+        if (OnSystemCheckCompleted.HasDelegate)
+            await OnSystemCheckCompleted.InvokeAsync(_result);
+	}
+
+
+
+    private string StatusIcon(bool? ok)
+        => ok is null ? "status-icon pending"
+        : ok.Value ? "status-icon ok" : "status-icon error";
+
+    private string StatusText(bool? ok)
+        => ok is null ? "status-text pending"
+        : ok.Value ? "status-text ok" : "status-text error";
+
+    private string PackageManagerText()
+    {
+        if (_result.HasPackageManager == true)
+            return $"{_result.PackageManagerName} detected";
+        if (_result.HasPackageManager == false)
+            return "Not found – we’ll help you install it.";
+        return "Checking…";
+    }
+
+    private string DockerText()
+    {
+        if (_result.HasDocker == true)
+            return $"{_result.DockerVariant} ready";
+        if (_result.HasDocker == false)
+            return "Not available – we’ll set this up.";
+        return "Checking…";
+    }
+
+    private string WslText()
+    {
+        if (!OperatingSystem.IsWindows()) return "";
+        if (_result.HasWsl2 == true)
+            return "WSL 2 available";
+        if (_result.HasWsl2 == false)
+            return "WSL 2 not configured yet.";
+        return "Checking…";
+    }
+
+    private string FoundryText()
+    {
+        if (_result.HasFoundry == true)
+            return $"Found at {_result.FoundryPath}";
+        if (_result.HasFoundry == false)
+            return "Not installed – we’ll take care of it next.";
+        return "Checking…";
+    }
+
+    private string DiskText()
+    {
+        if (_result.FreeDiskGb is null) return "Checking…";
+        return $"{_result.FreeDiskGb} GB free";
+    }
+
+    private string MemoryText()
+    {
+        if (_result.TotalRamGb is null) return "Checking…";
+        return $"{_result.TotalRamGb} GB RAM detected";
+    }
+}

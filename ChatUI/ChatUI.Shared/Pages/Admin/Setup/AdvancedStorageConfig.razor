@@ -1,0 +1,291 @@
+﻿@using IIM.Shared.Models
+@using System.Text.Json
+@using IIM.Shared.Interfaces
+@inject IFilePickerService FilePicker
+
+<div class="advanced-storage">
+
+    <h2>Advanced Storage Configuration</h2>
+    <p class="muted">
+        Configure optional storage separation, direct routing rules, and file-based behaviors.
+        Default users only need one tier — this is for advanced deployments.
+    </p>
+
+    <hr />
+
+    <!-- ==========================
+         1. Tiers / Separation Levels
+    =========================== -->
+    <h3 class="d-flex align-items-center justify-content-between">
+        <span>Storage Levels (Isolation Zones)</span>
+
+        <button type="button"
+                class="btn btn-outline-secondary btn-sm"
+                @onclick="CreateDefaultTiers">
+            Create 3-Tier Profile (Low / Medium / High)
+        </button>
+    </h3>
+
+    <div class="level-row">
+        <input @bind="newLevelName"
+               placeholder="Level name (e.g. High, Restricted)"
+               class="form-control" />
+
+        <input readonly
+               value="@newLevelPath"
+               placeholder="Physical path or volume id"
+               class="form-control" />
+
+        <!-- Folder Picker Button -->
+        <button type="button"
+                class="btn btn-outline-light btn-sm"
+                @onclick="PickFolder">
+            Select Folder
+        </button>
+
+        <input type="number"
+               @bind="newLevelReplication"
+               min="1"
+               placeholder="replicas"
+               class="form-control level-replication" />
+
+        <button class="btn btn-primary btn-sm btn-add"
+                type="button"
+                @onclick="AddLevel">
+            Add Level
+        </button>
+    </div>
+
+
+    <div class="level-row">
+        <input @bind="newLevelName" placeholder="Level name (e.g. High, Restricted)" />
+        <input readonly value="@newLevelPath" placeholder="Physical path or volume id" />
+
+        <!-- Folder Picker Button -->
+        <button type="button" @onclick="PickFolder">Select Folder</button>
+        <input type="number" @bind="newLevelReplication" min="1" placeholder="replicas" />
+        <button class="btn-add" @onclick="AddLevel">Add Level</button>
+    </div>
+
+    @if (Config.Levels.Any())
+    {
+        <table class="config-table">
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Path</th>
+                    <th>Replication</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var lvl in Config.Levels)
+                {
+                    <tr>
+                        <td>@lvl.Name</td>
+
+                        <td>@lvl.Replication</td>
+                        <td><button class="btn-remove" @onclick="() => RemoveLevel(lvl)">×</button></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+    else
+    {
+        <p class="muted">No levels defined. Default deployment uses a single secure store.</p>
+    }
+
+
+    <hr />
+
+    <!-- ==========================
+         2. Routing Rules (AI / Hash / Human)
+    =========================== -->
+    <h3>Routing Rules</h3>
+
+    <div class="rule-grid">
+
+        <select @bind="selectedRuleType">
+            @foreach (RuleType rt in Enum.GetValues<RuleType>())
+            {
+                <option value="@rt">@rt</option>
+            }
+        </select>
+
+        <select @bind="selectedRuleDestination">
+            @foreach (var lvl in Config.Levels)
+            {
+                <option value="@lvl.Name">@lvl.Name</option>
+            }
+        </select>
+
+        <button class="btn-add" @onclick="AddRoutingRule">Add Rule</button>
+    </div>
+
+    @if (Config.RoutingRules.Any())
+    {
+        <div class="rule-list">
+            @foreach (var rule in Config.RoutingRules)
+            {
+                <div class="rule-item">
+                    → <strong>@rule.Type</strong> → <span>@rule.Destination</span>
+                    <button @onclick="() => RemoveRule(rule)">×</button>
+                </div>
+            }
+        </div>
+    }
+    else
+    {
+        <p class="muted">No routing rules defined.</p>
+    }
+
+    <hr />
+
+    <!-- ==========================
+         3. Extension Rules (Direct Bypass)
+    =========================== -->
+    <h3>File Extension Behaviors</h3>
+    <div class="ext-grid">
+        <input @bind="newExtension" placeholder="ext (e.g. pdf)" />
+        <select @bind="newExtensionTarget">
+            @foreach (var lvl in Config.Levels)
+            {
+                <option value="@lvl.Name">@lvl.Name</option>
+            }
+        </select>
+        <button class="btn-add" @onclick="AddExtensionRule">Add</button>
+    </div>
+
+    @if (Config.ExtensionRules.Any())
+    {
+        <div class="rule-list">
+            @foreach (var pair in Config.ExtensionRules)
+            {
+                <div class="rule-item">
+                    <code>*.@pair.Key</code> → <strong>@pair.Value</strong>
+                    <button @onclick="() => RemoveExtension(pair.Key)">×</button>
+                </div>
+            }
+        </div>
+    }
+    else
+    {
+        <p class="muted">No extension-based routing rules.</p>
+    }
+
+
+    <hr />
+    <div class="summary">
+        <h3>Summary</h3>
+        <pre>@System.Text.Json.JsonSerializer.Serialize(Config, new JsonSerializerOptions { WriteIndented = true })</pre>
+    </div>
+</div>
+
+@code {
+
+    [Parameter] public StorageConfig Config { get; set; } = new();
+    [Parameter] public EventCallback<StorageConfig> OnStorageConfigured { get; set; }
+
+    // new values from UI input
+    string newLevelName = "";
+    string newLevelPath = "";
+    int newLevelReplication = 1;
+
+    RuleType selectedRuleType = RuleType.AI;
+    string selectedRuleDestination = "";
+
+    string newExtension = "";
+    string newExtensionTarget = "";
+
+    void AddLevel()
+    {
+        if (string.IsNullOrWhiteSpace(newLevelName))
+            return;
+
+        Config.AddLevel(newLevelName, newLevelPath, false, newLevelReplication);
+
+        newLevelName = "";
+        newLevelPath = "";
+        newLevelReplication = 1;
+    }
+
+    void RemoveLevel(SeparationLevel lvl)
+    {
+        Config.Levels.Remove(lvl);
+    }
+
+    void AddRoutingRule()
+    {
+        if (string.IsNullOrWhiteSpace(selectedRuleDestination))
+            return;
+
+        Config.RoutingRules.Add(new RoutingRule(selectedRuleType, selectedRuleDestination));
+    }
+
+    void RemoveRule(RoutingRule rule)
+    {
+        Config.RoutingRules.Remove(rule);
+    }
+
+    void AddExtensionRule()
+    {
+        if (string.IsNullOrWhiteSpace(newExtension))
+            return;
+
+        Config.ExtensionRules[newExtension.ToLower()] = newExtensionTarget;
+        newExtension = "";
+    }
+
+    void RemoveExtension(string ext)
+    {
+        Config.ExtensionRules.Remove(ext);
+    }
+
+    // -------------------------
+    // Folder picker
+    // -------------------------
+    async Task PickFolder()
+    {
+        try
+        {
+            var result = await FilePicker.PickFolderAsync();
+
+            if (!string.IsNullOrEmpty(result))
+                newLevelPath = result;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Folder pick failed: {ex.Message}");
+        }
+    }
+
+    // -------------------------
+    // PRESET BUILDER:
+    // Create Low / Medium / High tiers
+    // -------------------------
+    void CreateDefaultTiers()
+    {
+        // Optional: clear existing levels if you want a clean slate
+        // Config.Levels.Clear();
+
+        var userRoot = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var basePath = Path.Combine(userRoot, ".iim", "storage");
+
+        EnsureLevel("Low", Path.Combine(basePath, "low"), replication: 1);
+        EnsureLevel("Medium", Path.Combine(basePath, "medium"), replication: 1);
+        EnsureLevel("High", Path.Combine(basePath, "high"), replication: 1);
+    }
+
+    void EnsureLevel(string name, string path, int replication)
+    {
+        // Avoid duplicates if button is clicked multiple times
+        if (Config.Levels.Any(l => l.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+            return;
+
+        Config.AddLevel(name, path, false, replication);
+    }
+}
+
+
+ 

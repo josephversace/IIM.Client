@@ -1,0 +1,14 @@
+﻿<div class="app-shell" data-view="@ViewMode">
+    <TopBar ViewMode="@ViewMode" OnViewModeChanged="OnViewModeChanged" />
+
+    <div class="main-content">
+        @ChildContent
+        <!-- sidebar + canvas + chat inserted from parent -->
+    </div>
+</div>
+
+@code {
+    [Parameter] public string ViewMode { get; set; } = "split";
+    [Parameter] public RenderFragment ChildContent { get; set; }
+    [Parameter] public EventCallback<string> OnViewModeChanged { get; set; }
+}

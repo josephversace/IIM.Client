@@ -1,0 +1,219 @@
+﻿@using IIM.Shared.Dtos
+@using ChatUI.Shared.Services
+@inject IModelApiClient ModelApi
+
+<div class="template-editor">
+    @if (Template is null)
+    {
+        <div class="editor-empty">
+            <div class="empty-icon">📋</div>
+            <div class="empty-text">No template selected</div>
+        </div>
+    }
+    else
+    {
+        <div class="editor-header">
+            <div class="editor-title-section">
+                <h5 class="editor-title">Editing Template</h5>
+                <button class="btn-close-editor" @onclick="Cancel" title="Close">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <div class="editor-body">
+            @if (Loading)
+            {
+                <div class="loading-state">
+                    <div class="spinner"></div>
+                    <div class="loading-text">Loading model options...</div>
+                </div>
+            }
+            else if (!string.IsNullOrEmpty(Error))
+            {
+                <div class="error-state">
+                    <div class="error-icon">⚠️</div>
+                    <div class="error-text">@Error</div>
+                    <button class="btn-retry" @onclick="LoadModels">Retry</button>
+                </div>
+            }
+            else
+            {
+                <div class="template-meta">
+                    <div class="meta-field">
+                        <label class="meta-label">Template Name</label>
+                        <input type="text"
+                               class="meta-input"
+                               placeholder="Enter template name..."
+                               @bind="Template.Name" />
+                    </div>
+
+                    <div class="meta-field">
+                        <label class="meta-label">Description</label>
+                        <textarea class="meta-textarea"
+                                  rows="2"
+                                  placeholder="Describe this template configuration..."
+                                  @bind="Template.Description"></textarea>
+                    </div>
+                </div>
+
+                <div class="slots-section">
+                    <div class="slots-header">
+                        <h6 class="slots-title">Model Assignments</h6>
+                        <span class="slots-subtitle">Configure which models to use for each capability</span>
+                    </div>
+
+                    <div class="slots-grid">
+                        <ModelSlotEditor Title="Chat Model"
+                                         SlotId="chat"
+                                         Description="Primary conversational AI for general assistance"
+                                         UseFoundry="true"
+                                         FoundryModels="FoundryModels"
+                                         Model="Template.Models.Chat"
+                                         ModelChanged="UpdateChat" />
+
+                        <ModelSlotEditor Title="Reasoning Model"
+                                         SlotId="reasoning"
+                                         Description="Deep analysis with chain-of-thought reasoning"
+                                         UseFoundry="true"
+                                         FoundryModels="FoundryModels"
+                                         Model="Template.Models.Reasoning"
+                                         ModelChanged="UpdateReasoning" />
+
+                        <ModelSlotEditor Title="Coding Model"
+                                         SlotId="coding"
+                                         Description="Code generation, refactoring, and review"
+                                         UseFoundry="true"
+                                         FoundryModels="FoundryModels"
+                                         Model="Template.Models.Coding"
+                                         ModelChanged="UpdateCoding" />
+
+                        <ModelSlotEditor Title="Embedding Model"
+                                         SlotId="embedding"
+                                         Description="Vector embeddings for semantic search"
+                                         UseFoundry="false"
+                                         LocalSlotName="embedding"
+                                         Model="Template.Models.Embedding"
+                                         ModelChanged="UpdateEmbedding" />
+
+                        <ModelSlotEditor Title="Vision Model"
+                                         SlotId="vision"
+                                         Description="Image understanding and analysis"
+                                         UseFoundry="false"
+                                         LocalSlotName="vision"
+                                         Model="Template.Models.Vision"
+                                         ModelChanged="UpdateVision" />
+
+                        <ModelSlotEditor Title="Audio Model"
+                                         SlotId="audio"
+                                         Description="Audio processing"
+                                         UseFoundry="false"
+                                         LocalSlotName="multimodal"
+                                         Model="Template.Models.Audio"
+                                         ModelChanged="UpdateMultimodal" />
+                    </div>
+                </div>
+            }
+        </div>
+
+        <div class="editor-footer">
+            <button class="btn-cancel" @onclick="Cancel">
+                Cancel
+            </button>
+            <button class="btn-apply"
+                    disabled="@(Loading || IsApplying)"
+                    @onclick="ApplyTemplate">
+                @if (IsApplying)
+                {
+                    <span class="btn-spinner"></span>
+                }
+                <span>Save & Apply</span>
+            </button>
+        </div>
+    }
+    }
+</div>
+
+
+@code {
+    [Parameter] public ModelTemplateDto Template { get; set; } = default!;
+    [Parameter] public EventCallback<ModelTemplateDto> OnApplied { get; set; }
+    [Parameter] public EventCallback OnCanceled { get; set; }
+
+    private bool Loading;
+    private bool IsApplying;
+    private string? Error;
+    private List<FoundryModelDto> FoundryModels = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Template?.Models is null && Template is not null)
+        {
+            Template.Models = new MultiModelDto();
+        }
+
+        await LoadModels();
+    }
+
+    private async Task LoadModels()
+    {
+        Loading = true;
+        Error = null;
+        StateHasChanged();
+
+        try
+        {
+            FoundryModels = await ModelApi.GetFoundryAvailableAsync();
+        }
+        catch (Exception ex)
+        {
+            Error = $"Failed to load Foundry models: {ex.Message}";
+        }
+        finally
+        {
+            Loading = false;
+            StateHasChanged();
+        }
+    }
+
+    private void UpdateChat(ModelDefinitionDto? model) => Template.Models.Chat = model;
+    private void UpdateReasoning(ModelDefinitionDto? model) => Template.Models.Reasoning = model;
+    private void UpdateCoding(ModelDefinitionDto? model) => Template.Models.Coding = model;
+    private void UpdateEmbedding(ModelDefinitionDto? model) => Template.Models.Embedding = (EmbeddingModelDto)model;
+    private void UpdateVision(ModelDefinitionDto? model) => Template.Models.Vision = model;
+    private void UpdateMultimodal(ModelDefinitionDto? model) => Template.Models.Audio = model;
+
+    private async Task ApplyTemplate()
+    {
+        Error = null;
+        IsApplying = true;
+        StateHasChanged();
+
+        try
+        {
+            var ok = await ModelApi.ApplyTemplateAsync(Template);
+            if (!ok)
+            {
+                Error = "Failed to apply template.";
+            }
+            else
+            {
+                await OnApplied.InvokeAsync(Template);
+            }
+        }
+        catch (Exception ex)
+        {
+            Error = $"Error applying template: {ex.Message}";
+        }
+        finally
+        {
+            IsApplying = false;
+            StateHasChanged();
+        }
+    }
+
+    private Task Cancel() => OnCanceled.InvokeAsync();
+}

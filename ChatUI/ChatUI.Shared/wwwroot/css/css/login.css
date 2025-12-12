@@ -1,0 +1,31 @@
+﻿.auth-container {
+	background: var(--bg-primary);
+}
+
+.auth-card {
+	background: var(--bg-secondary);
+	color: var(--text-primary);
+	border: 1px solid var(--border-subtle);
+}
+
+.input-group input {
+	background: var(--bg-tertiary);
+	border: 1px solid var(--border-subtle);
+	color: var(--text-primary);
+}
+
+	.input-group input:focus {
+		border-color: var(--accent);
+	}
+
+.login-btn {
+	background: var(--accent);
+}
+
+	.login-btn:hover {
+		background: #4f46e5;
+	}
+
+.extra-links a {
+	color: var(--accent);
+}

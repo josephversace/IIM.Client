@@ -1,0 +1,277 @@
+@* SizeSelector.razor - "What size AI?" with coffee cup sizing *@
+@using IIM.Shared.Models
+
+<div class="setup-size">
+    <div class="size-content">
+        <h2 class="size-title">What size AI?</h2>
+        <p class="size-subtitle">We'll configure everything to match your hardware.</p>
+        
+        <!-- Detected specs summary -->
+        <div class="detected-specs">
+            <div class="spec-item">
+                <span class="spec-label">Memory</span>
+                <span class="spec-value">@(SystemCheck?.TotalRamGb ?? 16) GB RAM</span>
+            </div>
+            <div class="spec-item">
+                <span class="spec-label">Storage</span>
+                <span class="spec-value">@(SystemCheck?.FreeDiskGb ?? 100) GB free</span>
+            </div>
+            @if (SystemCheck?.GpuVramGb > 0)
+            {
+                <div class="spec-item">
+                    <span class="spec-label">GPU</span>
+                    <span class="spec-value">@SystemCheck.GpuVramGb GB VRAM</span>
+                </div>
+            }
+        </div>
+        
+        <!-- Size cards -->
+        <div class="size-cards">
+            
+            <!-- Micro -->
+            <div class="size-card @(selectedSize == "micro" ? "selected" : "") @(recommendedSize == "micro" ? "recommended" : "")"
+                 @onclick="SelectMicro">
+                 
+                @if (recommendedSize == "micro")
+                {
+                    <span class="recommended-badge">Recommended</span>
+                }
+                
+                <div class="size-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <path d="M18 8h1a3 3 0 0 1 0 6h-1M6 8H5a3 3 0 0 0 0 6h1"/>
+                        <path d="M6 8h12v9a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V8z"/>
+                        <path d="M6 4h12v4H6z"/>
+                    </svg>
+                </div>
+                <div class="size-info">
+                    <span class="size-name">Micro</span>
+                    <span class="size-desc">Fast and light. Perfect for getting started.</span>
+                </div>
+                <div class="size-check">
+                    @if (selectedSize == "micro")
+                    {
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                            <path d="M5 13l4 4L19 7"/>
+                        </svg>
+                    }
+                </div>
+            </div>
+            
+            <!-- Mini -->
+            <div class="size-card @(selectedSize == "mini" ? "selected" : "") @(recommendedSize == "mini" ? "recommended" : "")"
+                 @onclick="SelectMini">
+                 
+                @if (recommendedSize == "mini")
+                {
+                    <span class="recommended-badge">Recommended</span>
+                }
+                
+                <div class="size-icon size-icon-double">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <path d="M18 8h1a3 3 0 0 1 0 6h-1M6 8H5a3 3 0 0 0 0 6h1"/>
+                        <path d="M6 8h12v9a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V8z"/>
+                        <path d="M6 4h12v4H6z"/>
+                    </svg>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <path d="M18 8h1a3 3 0 0 1 0 6h-1M6 8H5a3 3 0 0 0 0 6h1"/>
+                        <path d="M6 8h12v9a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V8z"/>
+                        <path d="M6 4h12v4H6z"/>
+                    </svg>
+                </div>
+                <div class="size-info">
+                    <span class="size-name">Mini</span>
+                    <span class="size-desc">More capable. Great for daily use.</span>
+                </div>
+                <div class="size-check">
+                    @if (selectedSize == "mini")
+                    {
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                            <path d="M5 13l4 4L19 7"/>
+                        </svg>
+                    }
+                </div>
+            </div>
+            
+            <!-- Small -->
+            <div class="size-card @(selectedSize == "small" ? "selected" : "") @(recommendedSize == "small" ? "recommended" : "")"
+                 @onclick="SelectSmall">
+                 
+                @if (recommendedSize == "small")
+                {
+                    <span class="recommended-badge">Recommended</span>
+                }
+                
+                <div class="size-icon size-icon-triple">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <path d="M18 8h1a3 3 0 0 1 0 6h-1M6 8H5a3 3 0 0 0 0 6h1"/>
+                        <path d="M6 8h12v9a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V8z"/>
+                        <path d="M6 4h12v4H6z"/>
+                    </svg>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <path d="M18 8h1a3 3 0 0 1 0 6h-1M6 8H5a3 3 0 0 0 0 6h1"/>
+                        <path d="M6 8h12v9a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V8z"/>
+                        <path d="M6 4h12v4H6z"/>
+                    </svg>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <path d="M18 8h1a3 3 0 0 1 0 6h-1M6 8H5a3 3 0 0 0 0 6h1"/>
+                        <path d="M6 8h12v9a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V8z"/>
+                        <path d="M6 4h12v4H6z"/>
+                    </svg>
+                </div>
+                <div class="size-info">
+                    <span class="size-name">Small</span>
+                    <span class="size-desc">Maximum power. For serious hardware.</span>
+                </div>
+                <div class="size-check">
+                    @if (selectedSize == "small")
+                    {
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                            <path d="M5 13l4 4L19 7"/>
+                        </svg>
+                    }
+                </div>
+            </div>
+            
+        </div>
+        
+        <!-- Details toggle -->
+        <button class="details-toggle" @onclick="ToggleDetails">
+            @(showDetails ? "Hide" : "Show") technical details
+            <span class="toggle-arrow">@(showDetails ? "▲" : "▼")</span>
+        </button>
+        
+        @if (showDetails)
+        {
+            <div class="tech-details">
+                <table>
+                    <thead>
+                        <tr>
+                            <th></th>
+                            <th>Micro</th>
+                            <th>Mini</th>
+                            <th>Small</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Max model size</td>
+                            <td>7B</td>
+                            <td>7-13B</td>
+                            <td>13-30B</td>
+                        </tr>
+                        <tr>
+                            <td>Vision support</td>
+                            <td>Partial</td>
+                            <td>Yes</td>
+                            <td>Full</td>
+                        </tr>
+                        <tr>
+                            <td>VRAM required</td>
+                            <td>0-4 GB</td>
+                            <td>6-8 GB</td>
+                            <td>12-24 GB</td>
+                        </tr>
+                        <tr>
+                            <td>Accelerator</td>
+                            <td>CPU/NPU</td>
+                            <td>GPU/NPU</td>
+                            <td>CUDA/ROCm</td>
+                        </tr>
+                        <tr>
+                            <td>Containers</td>
+                            <td>Docling</td>
+                            <td>PostgreSQL</td>
+                            <td>SeaweedFS</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        }
+        
+        <!-- Continue button -->
+        <button class="btn-primary-large @(selectedSize == null ? "disabled" : "")" 
+                disabled="@(selectedSize == null)"
+                @onclick="Continue">
+            Continue
+        </button>
+        
+    </div>
+</div>
+
+@code {
+    [Parameter] public SystemCheckResult? SystemCheck { get; set; }
+    [Parameter] public EventCallback<SizeSelection> OnSizeSelected { get; set; }
+    
+    private string? selectedSize = null;
+    private string recommendedSize = "micro";
+    private bool showDetails = false;
+    
+    protected override void OnParametersSet()
+    {
+        recommendedSize = CalculateRecommendation();
+    }
+
+
+    private string CalculateRecommendation()
+    {
+        if (SystemCheck == null)
+            return "micro";
+
+        double ram = SystemCheck.TotalRamGb ?? 0;
+        double vram = SystemCheck.GpuVramGb ?? 0;
+
+        bool hasCuda = SystemCheck.HasCuda == true;
+        bool hasRocm = SystemCheck.HasRocm == true;
+        bool isUnifiedMemory = SystemCheck.GpuBackend == "metal" ||  // Apple Silicon
+                               SystemCheck.GpuName?.Contains("APU", StringComparison.OrdinalIgnoreCase) == true ||
+                               SystemCheck.GpuName?.Contains("AMD", StringComparison.OrdinalIgnoreCase) == true ||
+                               SystemCheck.GpuName?.Contains("Radeon", StringComparison.OrdinalIgnoreCase) == true;
+
+        // --------------------------------------------------------------
+        // LARGE / HIGH-END: CUDA, ROCm, or unified memory > 48 GB
+        // --------------------------------------------------------------
+        if (hasCuda || hasRocm || (isUnifiedMemory && ram >= 48))
+            return "small";
+
+        // --------------------------------------------------------------
+        // MID-TIER: RAM >= 24GB OR VRAM >= 4GB OR unified >= 16GB
+        // --------------------------------------------------------------
+        if (ram >= 24 || vram >= 4 || (isUnifiedMemory && ram >= 16))
+            return "mini";
+
+        // --------------------------------------------------------------
+        // FALLBACK
+        // --------------------------------------------------------------
+        return "micro";
+    }
+
+
+   
+    
+    private void SelectMicro() => selectedSize = "micro";
+    private void SelectMini() => selectedSize = "mini";
+    private void SelectSmall() => selectedSize = "small";
+    
+    private void ToggleDetails()
+    {
+        showDetails = !showDetails;
+    }
+    
+    private async Task Continue()
+    {
+        if (selectedSize == null) return;
+        
+        var displayName = selectedSize switch
+        {
+            "micro" => "Micro",
+            "mini" => "Mini", 
+            "small" => "Small",
+            _ => "Micro"
+        };
+        
+        await OnSizeSelected.InvokeAsync(new SizeSelection(selectedSize, displayName));
+    }
+    
+    public record SizeSelection(string TierId, string DisplayName);
+}

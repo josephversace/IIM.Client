@@ -1,0 +1,41 @@
+﻿@page "/mfa/setup"
+@using ChatUI.Shared.Services
+@inject HttpClient Http
+@inject NavigationManager Nav
+@rendermode InteractiveAuto
+
+<h3>Enable MFA</h3>
+
+<div class="auth-card">
+    @if (QrBase64 is null)
+    {
+        <button @onclick="Enable" class="login-btn">Enable MFA</button>
+    }
+    else
+    {
+        <p>Scan this QR with Google/Authenticator/1Password</p>
+        <img src="@QrBase64" class="qr-img" />
+
+        <input @bind="VerifyCode" maxlength="6" placeholder="Enter Code To Activate" />
+        <button @onclick="Verify" class="login-btn">Activate</button>
+    }
+</div>
+
+@code {
+    string? QrBase64;
+    string VerifyCode = "";
+
+    async Task Enable()
+    {
+        var png = await Http.GetByteArrayAsync("/api/auth/mfa/enable");
+        QrBase64 = $"data:image/png;base64,{Convert.ToBase64String(png)}";
+    }
+
+    async Task Verify()
+    {
+        var ok = await Http.PostAsJsonAsync("/api/auth/mfa/verify", new { Code = VerifyCode });
+
+        if (ok.IsSuccessStatusCode)
+            Nav.NavigateTo("/mfa/recovery");
+    }
+}

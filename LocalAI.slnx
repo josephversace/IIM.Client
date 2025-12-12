@@ -1,0 +1,9 @@
+<Solution>
+  <Project Path="../josephversace/CAILE/src/IIM.Shared/IIM.Shared.csproj" />
+  <Project Path="ChatUI/ChatUI.Shared/ChatUI.Shared.csproj" />
+  <Project Path="ChatUI/ChatUI.Web.Client/ChatUI.Web.Client.csproj" />
+  <Project Path="ChatUI/ChatUI.Web/ChatUI.Web.csproj" />
+  <Project Path="ChatUI/ChatUI/ChatUI.csproj">
+    <Deploy />
+  </Project>
+</Solution>

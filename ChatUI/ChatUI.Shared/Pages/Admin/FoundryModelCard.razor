@@ -1,0 +1,47 @@
+﻿
+    
+
+         <div class="d-flex justify-content-between gap-2 mt-3">
+
+        <div class="d-flex justify-content-start gap-2 mt-3">
+		<div>
+        <h5>@Model.DisplayName</h5>
+
+			<small class="text-muted">License: @Model.License</small>
+            </div>
+        <div>
+            @if (CachedIds.Contains(Model.DisplayName))
+            {
+                <span class="badge bg-info">Cached</span>
+            }
+            @if (LoadedIds.Contains(Model.Id))
+            {
+                <span class="badge bg-success ms-2">Loaded</span>
+            }
+        </div>
+        </div>
+
+        <div class="d-flex justify-content-end gap-2 mt-3">
+            @if (!LoadedIds.Contains(Model.DisplayName))
+            {
+                <button class="btn btn-primary btn-sm" @onclick="() => OnLoad.InvokeAsync(Model.FoundryModelId)">
+                    Load
+                </button>
+            }
+            else
+            {
+                <button class="btn btn-warning btn-sm" @onclick="() => OnUnload.InvokeAsync(Model.FoundryModelId)">
+                    Unload
+                </button>
+            }
+        </div>
+
+        </div>
+
+@code {
+    [Parameter] public FoundryModelDto Model { get; set; }
+    [Parameter] public List<string> CachedIds { get; set; }
+    [Parameter] public List<string> LoadedIds { get; set; }
+    [Parameter] public EventCallback<string> OnLoad { get; set; }
+    [Parameter] public EventCallback<string> OnUnload { get; set; }
+}

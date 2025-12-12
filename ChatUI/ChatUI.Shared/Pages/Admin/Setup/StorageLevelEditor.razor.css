@@ -1,0 +1,250 @@
+﻿.level-card {
+	background: var(--bg-secondary);
+	border: 1px solid var(--border-subtle);
+	border-radius: 12px;
+	padding: 20px;
+	margin-bottom: 16px;
+	transition: border-color 0.2s;
+}
+
+	.level-card:hover {
+		border-color: var(--border-medium);
+	}
+
+/* Header Row */
+.level-header {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	flex-wrap: wrap;
+	margin-bottom: 16px;
+}
+
+.level-name {
+	flex: 0 0 180px;
+	padding: 10px 14px;
+	font-size: 15px;
+	font-weight: 600;
+	color: var(--text-primary);
+	background: var(--bg-tertiary);
+	border: 1px solid var(--border-subtle);
+	border-radius: 8px;
+	outline: none;
+	transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+	.level-name:hover {
+		border-color: var(--border-medium);
+	}
+
+	.level-name:focus {
+		border-color: var(--accent);
+		box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+	}
+
+	.level-name::placeholder {
+		color: var(--text-muted);
+		font-weight: 400;
+	}
+
+/* Tag Container */
+.tag-container {
+	flex: 1;
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+	min-width: 200px;
+}
+
+.tag-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 5px 10px;
+	background: rgba(99, 102, 241, 0.15);
+	color: var(--accent);
+	font-size: 12px;
+	font-weight: 500;
+	border-radius: 20px;
+	white-space: nowrap;
+}
+
+.tag-remove {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 16px;
+	height: 16px;
+	padding: 0;
+	background: transparent;
+	border: none;
+	color: var(--accent);
+	font-size: 14px;
+	cursor: pointer;
+	border-radius: 50%;
+	transition: all 0.15s;
+	opacity: 0.7;
+}
+
+	.tag-remove:hover {
+		opacity: 1;
+		background: rgba(99, 102, 241, 0.2);
+	}
+
+.tag-input {
+	flex: 1;
+	min-width: 100px;
+	max-width: 150px;
+	padding: 6px 12px;
+	font-size: 12px;
+	color: var(--text-primary);
+	background: var(--bg-tertiary);
+	border: 1px solid var(--border-subtle);
+	border-radius: 20px;
+	outline: none;
+	transition: border-color 0.15s;
+}
+
+	.tag-input:hover {
+		border-color: var(--border-medium);
+	}
+
+	.tag-input:focus {
+		border-color: var(--accent);
+	}
+
+	.tag-input::placeholder {
+		color: var(--text-muted);
+	}
+
+/* Encrypt Toggle */
+.encrypt-toggle {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	font-size: 13px;
+	color: var(--text-secondary);
+	cursor: pointer;
+	white-space: nowrap;
+	padding: 8px 12px;
+	background: var(--bg-tertiary);
+	border-radius: 6px;
+	transition: background 0.15s;
+}
+
+	.encrypt-toggle:hover {
+		background: var(--bg-primary);
+	}
+
+	.encrypt-toggle input[type="checkbox"] {
+		width: 16px;
+		height: 16px;
+		accent-color: var(--success);
+		cursor: pointer;
+	}
+
+/* Paths Section */
+.paths-section {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding-top: 16px;
+	border-top: 1px solid var(--border-subtle);
+}
+
+.path-row {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+
+.path-input {
+	flex: 1;
+	padding: 10px 14px;
+	font-size: 13px;
+	font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+	color: var(--text-secondary);
+	background: var(--bg-tertiary);
+	border: 1px solid var(--border-subtle);
+	border-radius: 8px;
+	outline: none;
+}
+
+.btn-small {
+	padding: 8px 14px;
+	font-size: 12px;
+	font-weight: 500;
+	color: var(--text-muted);
+	background: transparent;
+	border: 1px solid var(--border-subtle);
+	border-radius: 6px;
+	cursor: pointer;
+	transition: all 0.15s;
+}
+
+	.btn-small:hover {
+		color: var(--error);
+		border-color: var(--error);
+		background: rgba(239, 68, 68, 0.05);
+	}
+
+.btn-add-path {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 10px 16px;
+	margin-top: 4px;
+	font-size: 13px;
+	font-weight: 500;
+	color: var(--text-secondary);
+	background: transparent;
+	border: 1px dashed var(--border-medium);
+	border-radius: 8px;
+	cursor: pointer;
+	transition: all 0.2s;
+	align-self: flex-start;
+}
+
+	.btn-add-path:hover {
+		color: var(--accent);
+		border-color: var(--accent);
+		background: rgba(99, 102, 241, 0.05);
+	}
+
+/* Replication Row */
+.replication-row {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding-top: 16px;
+	margin-top: 16px;
+	border-top: 1px solid var(--border-subtle);
+}
+
+	.replication-row label {
+		font-size: 13px;
+		font-weight: 500;
+		color: var(--text-secondary);
+	}
+
+	.replication-row input[type="number"] {
+		width: 70px;
+		padding: 8px 12px;
+		font-size: 14px;
+		color: var(--text-primary);
+		background: var(--bg-tertiary);
+		border: 1px solid var(--border-subtle);
+		border-radius: 6px;
+		outline: none;
+		text-align: center;
+	}
+
+		.replication-row input[type="number"]:focus {
+			border-color: var(--accent);
+		}
+
+	.replication-row small {
+		font-size: 11px;
+		color: var(--text-muted);
+	}

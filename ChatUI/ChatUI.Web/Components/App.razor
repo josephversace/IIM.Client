@@ -1,0 +1,33 @@
+﻿@using Microsoft.AspNetCore.Components.Routing;
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <base href="/" />
+    <ResourcePreloader />
+    <link rel="stylesheet" href="_content/ChatUI.Shared/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="_content/ChatUI.Shared/app.css" />
+    <link rel="stylesheet" href="_content/ChatUI.Shared/css/appshell.css" />
+    <link rel="stylesheet" href="ChatUI.Web.styles.css" />
+    <link href="_content/Blazored.Typeahead/blazored-typeahead.css" rel="stylesheet" />
+    <script src="_content/Blazored.Typeahead/blazored-typeahead.js"></script>
+    <ImportMap />
+    <link rel="icon" type="image/png" href="_content/ChatUI.Shared/favicon.png" />
+    <HeadOutlet @rendermode="InteractiveWebAssembly" />
+</head>
+
+<body>
+    <Routes @rendermode="InteractiveWebAssembly" />
+    <script src="@Assets["_framework/blazor.web.js"]"></script>
+    <script>
+        const saved = localStorage.getItem("app-theme");
+        if (saved) {
+            document.documentElement.setAttribute("data-theme", saved);
+        }
+    </script>
+
+</body>
+
+</html>

@@ -1,0 +1,350 @@
+﻿
+@using ChatUI.Shared.Services
+@using ChatUI.Shared.States
+@using ChatUI.Shared.Utils
+@using ChatUI.Shared.Mappers
+@using IIM.Shared.Models
+@using IIM.Shared.Models.Core
+@inject ApiClient Api
+@inject WorkspaceEventBus WorkspaceEvents
+
+@if (!Visible)
+{
+    return;
+}
+
+<div class="canvas-panel">
+    <div class="canvas-header">
+        <div class="canvas-title" @onclick="() => SetTab(WorkspaceKey)">
+          
+            @if (WorkspaceEvents.CurrentWorkspace != null)
+            {
+				<span>@WorkspaceEvents.CurrentWorkspace.Name</span>
+				
+            }
+            else {
+                <span>New</span>
+			}
+        </div>
+
+        @if (WorkspaceEvents.CurrentWorkspace != null)
+        {
+
+        <div class="canvas-tabs">
+            @foreach (var tab in Tabs)
+            {
+                <button class="canvas-tab @(ActiveTab == tab ? "active" : null)"
+                        @onclick="(() => SetTab(tab))">
+                    @tab
+                </button>
+            }
+        </div>
+        }
+    </div>
+
+    @if (ActiveTab == "Files")
+    {
+        <div class="px-4 py-2">
+            <div class="d-flex align-items-center gap-2">
+
+                @foreach (var fc in FileFilters)
+                {
+                    <button class="canvas-tab @(ActiveFileClass == fc ? "active" : null)"
+                            @onclick="(() => ActiveFileClass = fc)">
+                        @fc
+                    </button>
+                }
+
+                <div class="ms-auto d-flex align-items-center gap-2">
+                    <button class="artifact-action" @onclick="ToggleView">
+                        @(TableView ? "Cards" : "Table")
+                    </button>
+
+                    <label class="artifact-action" style="cursor:pointer;">
+                        + Add File(s)
+                        <InputFile class="d-none" multiple OnChange="OnFilesSelected" />
+                    </label>
+                </div>
+            </div>
+        </div>
+    }
+
+    <div class="canvas-body">
+        @if (ActiveTab == "Workspace")
+        {
+            if (WorkspaceEvents.CurrentWorkspace == null)
+            {
+                <WorkspaceCreate></WorkspaceCreate>
+            }
+            else
+            {
+
+                <WorkspaceManage></WorkspaceManage>
+            }
+        }
+        @if (TableView && ActiveTab == "Files")
+        {
+            <ArtifactTable Items="FilteredArtifacts()" />
+        }
+        else
+        {
+            <div class="cards-grid">
+                @foreach (var a in FilteredArtifacts())
+                {
+                    <ArtifactCard Artifact="a" OnOpen="OpenArtifact" />
+
+                }
+            </div>
+        }
+
+		<ArtifactSlideOver Artifact="SelectedArtifact"
+						   Visible="ShowArtifact"
+						   VisibleChanged="(v => ShowArtifact = v)"
+						   OnDelete="DeleteArtifact"
+						   OnEdit="EditArtifact" />
+	
+
+	</div>
+
+</div>
+
+
+
+@code {
+
+    [Parameter] public bool Visible { get; set; } = true;
+
+    private List<CanvasArtifact> Artifacts { get; set; } = new();
+
+    private const string WorkspaceListKey = "WorkspaceList";
+    private const string WorkspaceKey = "Workspace";
+
+
+
+    string[] Tabs = new[] { "All", "Notes", "Code", "Plans", "Research", "Files" };
+    string ActiveTab = "All";
+
+    FileClass ActiveFileClass = FileClass.All;
+    FileClass[] FileFilters = new[]
+    {
+        FileClass.All, FileClass.Evidence, FileClass.Intelligence,
+        FileClass.Reference, FileClass.Output
+    };
+
+    bool TableView = false;
+
+
+    private CanvasArtifact? SelectedArtifact { get; set; }
+    private bool ShowArtifact = false;
+
+ 
+
+
+    /* ------------------------------------------------------------
+       INITIALIZATION
+    ------------------------------------------------------------ */
+    protected override async Task OnInitializedAsync()
+    {
+        WorkspaceEvents.ArtifactCreated += OnArtifactCreated;
+        WorkspaceEvents.ArtifactUpdated += OnArtifactUpdated;
+        WorkspaceEvents.ArtifactDeleted += OnArtifactDeleted;
+
+        WorkspaceEvents.WorkspaceChanged += OnWorkspaceChanged;
+
+        // If workspace already loaded before CanvasPanel mounted
+        if (WorkspaceEvents.CurrentWorkspace != null)
+            await LoadWorkspaceArtifacts();
+    }
+
+    private void OnWorkspaceChanged()
+    {
+        _ = InvokeAsync(async () =>
+        {
+            // First re-render
+            StateHasChanged();
+
+            // Reload data
+            await LoadWorkspaceArtifacts();
+
+            // Render again after data loads
+            StateHasChanged();
+        });
+    }
+
+
+    private void OpenArtifact(CanvasArtifact artifact)
+    {
+        SelectedArtifact = artifact;
+        ShowArtifact = true;
+    }
+
+    /* ------------------------------------------------------------
+       LOAD WORKSPACE DATA
+    ------------------------------------------------------------ */
+    private async Task LoadWorkspaceArtifacts()
+    {
+        Artifacts.Clear();
+
+        var ws = WorkspaceEvents.CurrentWorkspace;
+        if (ws == null || ws.Id == Guid.Empty)
+        {
+            StateHasChanged();
+            return;
+        }
+
+        var wsId = ws.Id;
+
+        // Load WorkspaceArtifact
+        var artifacts = await Api.GetWorkspaceArtifactsAsync(wsId);
+        foreach (var a in artifacts)
+            Artifacts.Add(ArtifactMapper.FromWorkspace(a));
+
+        // Load VirtualFile
+        var files = await Api.GetFilesAsync(wsId, CancellationToken.None);
+        foreach (var f in files)
+            Artifacts.Add(ArtifactMapper.FromFile(f));
+
+        StateHasChanged();
+    }
+
+
+    /* ------------------------------------------------------------
+       FILTERING
+    ------------------------------------------------------------ */
+    IEnumerable<CanvasArtifact> FilteredArtifacts()
+    {
+        IEnumerable<CanvasArtifact> q = Artifacts;
+
+        if (ActiveTab != "All")
+        {
+            var map = new Dictionary<string, ArtifactType>
+            {
+                ["Notes"] = ArtifactType.Note,
+                ["Code"] = ArtifactType.Code,
+                ["Plans"] = ArtifactType.Plan,
+                ["Research"] = ArtifactType.Research,
+                ["Files"] = ArtifactType.File
+            };
+
+            if (map.TryGetValue(ActiveTab, out var t))
+                q = q.Where(x => x.Type == t);
+        }
+
+        if (ActiveTab == "Files" && ActiveFileClass != FileClass.All)
+            q = q.Where(x => x.Classification == ActiveFileClass);
+
+        return q.OrderByDescending(x => x.CreatedUtc);
+    }
+
+
+    /* ------------------------------------------------------------
+       UI HELPERS
+    ------------------------------------------------------------ */
+    void SetTab(string tab)
+    {
+        ActiveTab = tab;
+        if (tab != "Files")
+            TableView = false;
+    }
+
+    void ToggleView() => TableView = !TableView;
+
+
+    /* ------------------------------------------------------------
+       ARTIFACT EVENTS
+    ------------------------------------------------------------ */
+    private Task OnArtifactCreated(WorkspaceArtifact artifact)
+    {
+        if (artifact.WorkspaceId != WorkspaceEvents.WorkspaceId)
+            return Task.CompletedTask;
+
+        var id = artifact.Id.ToString();
+        if (!Artifacts.Any(a => a.Id == id))
+            Artifacts.Add(ArtifactMapper.FromWorkspace(artifact));
+
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    private Task OnArtifactUpdated(WorkspaceArtifact artifact)
+    {
+        var id = artifact.Id.ToString();
+
+        var existing = Artifacts.FirstOrDefault(a => a.Id == id);
+        if (existing != null)
+        {
+            var idx = Artifacts.IndexOf(existing);
+            Artifacts[idx] = ArtifactMapper.FromWorkspace(artifact);
+        }
+
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    private Task OnArtifactDeleted(Guid id)
+    {
+        var existing = Artifacts.FirstOrDefault(a => a.Id == id.ToString());
+        if (existing != null)
+            Artifacts.Remove(existing);
+
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+
+    /* ------------------------------------------------------------
+       FILE UPLOAD (placeholder) //Todo
+       Will replace with POST /workspaces/{id}/files later.
+    ------------------------------------------------------------ */
+    async Task OnFilesSelected(InputFileChangeEventArgs e)
+    {
+        foreach (var file in e.GetMultipleFiles())
+        {
+            var artifact = new CanvasArtifact
+            {
+                Id = Guid.NewGuid().ToString(),
+                Type = ArtifactType.File,
+                Classification = FileClass.Evidence, // Default placeholder
+                Title = file.Name,
+                FileName = file.Name,
+                ContentType = file.ContentType,
+                SizeBytes = file.Size,
+                Summary = $"{file.ContentType} • {file.Size:n0} bytes",
+                CreatedUtc = DateTime.UtcNow
+            };
+
+            Artifacts.Add(artifact);
+        }
+
+        ActiveTab = "Files";
+        StateHasChanged();
+    }
+
+
+
+
+    private Task DeleteArtifact(string id)
+    {
+        // → call API + update UI
+        return Task.CompletedTask;
+    }
+
+    private Task EditArtifact(CanvasArtifact a)
+    {
+        // → future: inline edit / markdown editor
+        return Task.CompletedTask;
+    }
+
+
+    /* ------------------------------------------------------------
+       CLEANUP
+    ------------------------------------------------------------ */
+    public void Dispose()
+    {
+        WorkspaceEvents.ArtifactCreated -= OnArtifactCreated;
+        WorkspaceEvents.ArtifactUpdated -= OnArtifactUpdated;
+        WorkspaceEvents.ArtifactDeleted -= OnArtifactDeleted;
+
+        WorkspaceEvents.WorkspaceChanged -= OnWorkspaceChanged;
+    }
+}

@@ -1,0 +1,97 @@
+﻿/* USERS PANEL */
+.users-panel {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+}
+
+	/* Panel header */
+	.users-panel .panel-header {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		margin-bottom: 4px;
+	}
+
+.btn-add-user {
+	padding: 6px 12px;
+	background: var(--accent);
+	color: white;
+	border: none;
+	border-radius: var(--radius-md);
+	font-size: 0.85rem;
+	cursor: pointer;
+	transition: background 0.2s, box-shadow 0.15s;
+}
+
+	.btn-add-user:hover {
+		background: var(--accent-soft);
+		color: var(--accent);
+		box-shadow: var(--shadow-soft);
+	}
+
+/* Empty hint */
+.empty-hint {
+	font-size: 0.85rem;
+	color: var(--text-secondary);
+	margin-bottom: 4px;
+}
+
+/* User card */
+.user-card {
+	background: var(--bg-tertiary);
+	border: 1px solid var(--border-medium);
+	border-radius: var(--radius-md);
+	padding: 16px;
+	margin-top: 8px;
+	box-shadow: var(--shadow-soft);
+}
+
+.user-card-header {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	font-size: 0.95rem;
+	margin-bottom: 12px;
+	color: var(--text-primary);
+}
+
+/* Remove button */
+.user-remove {
+	font-size: 1.1rem;
+	color: var(--text-muted);
+	transition: color 0.2s ease;
+}
+
+	.user-remove:hover {
+		color: var(--warning);
+	}
+
+/* Fields */
+.field-group {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+	gap: 12px;
+	margin-bottom: 12px;
+}
+
+.field {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.role-checkbox {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 0.85rem;
+	color: var(--text-secondary);
+}
+
+.roles-checkbox-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	margin-top: 4px;
+}

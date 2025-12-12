@@ -1,0 +1,21 @@
+﻿.tag-menu {
+	background: var(--bg-elevated);
+	border: 1px solid var(--border-medium);
+}
+
+.tag-option {
+	color: var(--text-secondary);
+}
+
+	.tag-option:hover {
+		background: var(--bg-tertiary);
+		color: var(--text-primary);
+	}
+
+	.tag-option.remove {
+		color: var(--danger);
+	}
+
+		.tag-option.remove:hover {
+			background: var(--danger-soft);
+		}
